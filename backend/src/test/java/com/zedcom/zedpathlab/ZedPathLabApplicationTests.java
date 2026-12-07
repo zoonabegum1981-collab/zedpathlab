@@ -41,7 +41,7 @@ class ZedPathLabApplicationTests {
   void reportAccessLinkIsSingleUse() {
     UUID tenant=UUID.randomUUID(), patient=UUID.randomUUID(), order=UUID.randomUUID();
     jdbc.update("insert into lab_tenant(id,legal_name,display_name) values(?,?,?)",tenant,"Test Lab","Test Lab");
-    jdbc.update("insert into patient(id,tenant_id,patient_number,full_name) values(?,?,?,?)",patient,tenant,"TEST-"+patient,"Test Patient");
+    jdbc.update("insert into patient(id,tenant_id,patient_number,full_name) values(?,?,?,?)",patient,tenant,"T-"+patient.toString().substring(0,8),"Test Patient");
     jdbc.update("insert into lab_order(id,tenant_id,patient_id,order_number) values(?,?,?,?)",order,tenant,patient,"ORD-"+order);
     String token=reportAccess.issue(tenant,patient,order);
     assertThat(reportAccess.consume(token)).isPresent();
