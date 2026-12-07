@@ -1,0 +1,31 @@
+package com.zedcom.zedpathlab;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+@SpringBootTest
+class DatabaseMigrationSmokeTest {
+  @Autowired JdbcTemplate jdbc;
+
+  @Test
+  void flywayCreatesCoreAndBillingTables() {
+    Integer successful = jdbc.queryForObject(
+        "select count(*) from flyway_schema_history where success = true", Integer.class);
+    assertThat(successful).isGreaterThanOrEqualTo(7);
+
+    List<String> tables = List.of(
+        "lab_tenant", "app_user", "patient", "test_catalogue", "lab_order",
+        "specimen", "test_result", "report_authorization", "license_record",
+        "sms_outbox", "invoice", "invoice_item", "invoice_payment");
+    for (String table : tables) {
+      Boolean exists = jdbc.queryForObject(
+          "select to_regclass(?) is not null", Boolean.class, "public." + table);
+      assertThat(exists).as("table %s should exist after Flyway migration", table).isTrue();
+    }
+  }
+}
