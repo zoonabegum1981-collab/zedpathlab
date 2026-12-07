@@ -1,0 +1,12 @@
+package com.zedcom.zedpathlab.catalogue;
+import jakarta.validation.Valid;import jakarta.validation.constraints.*;import java.util.*;import org.springframework.data.domain.*;import org.springframework.http.*;import org.springframework.security.access.prepost.PreAuthorize;import org.springframework.security.core.annotation.AuthenticationPrincipal;import org.springframework.security.oauth2.jwt.Jwt;import org.springframework.web.bind.annotation.*;
+@RestController @RequestMapping("/api/catalogue/tests")
+public class TestCatalogueController{
+ private final LabTestRepository tests;public TestCatalogueController(LabTestRepository tests){this.tests=tests;}
+ public record TestRequest(@NotBlank @Size(max=40) String testCode,@NotBlank @Size(max=180) String testName,@NotBlank @Size(max=100) String specimenType){}
+ public record TestResponse(UUID id,String testCode,String testName,String specimenType,boolean active){}
+ private TestResponse view(LabTest t){return new TestResponse(t.getId(),t.getTestCode(),t.getTestName(),t.getSpecimenType(),t.isActive());}
+ @GetMapping @PreAuthorize("hasAuthority('TEST_READ')") public Page<TestResponse> list(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="0") @Min(0) int page,@RequestParam(defaultValue="50") @Min(1) @Max(100) int size){UUID tenant=UUID.fromString(jwt.getClaimAsString("tenant_id"));return tests.findAllByTenantIdAndActiveTrue(tenant,PageRequest.of(page,size,Sort.by("testName").ascending())).map(this::view);}
+ @PostMapping @PreAuthorize("hasAuthority('TEST_MANAGE')") public ResponseEntity<TestResponse> create(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody TestRequest r){UUID tenant=UUID.fromString(jwt.getClaimAsString("tenant_id"));if(tests.existsByTenantIdAndTestCodeIgnoreCase(tenant,r.testCode()))return ResponseEntity.status(HttpStatus.CONFLICT).build();return ResponseEntity.status(HttpStatus.CREATED).body(view(tests.save(new LabTest(tenant,r.testCode().trim(),r.testName().trim(),r.specimenType().trim()))));}
+ @GetMapping("/{id}") @PreAuthorize("hasAuthority('TEST_READ')") public ResponseEntity<TestResponse> get(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id){UUID tenant=UUID.fromString(jwt.getClaimAsString("tenant_id"));return tests.findByIdAndTenantId(id,tenant).map(t->ResponseEntity.ok(view(t))).orElseGet(()->ResponseEntity.notFound().build());}
+}
