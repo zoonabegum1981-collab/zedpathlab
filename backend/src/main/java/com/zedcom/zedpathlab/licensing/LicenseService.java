@@ -14,7 +14,9 @@ public class LicenseService{
  }
  public Map<String,Object> verify(String token){
   try{String[] parts=token.split("\\.",-1);if(parts.length!=2)return Map.of("valid",false);String payload=new String(Base64.getUrlDecoder().decode(parts[0]),StandardCharsets.UTF_8);Signature verifier=Signature.getInstance("SHA256withRSA");verifier.initVerify(publicKey());verifier.update(payload.getBytes(StandardCharsets.UTF_8));if(!verifier.verify(Base64.getUrlDecoder().decode(parts[1])))return Map.of("valid",false);
-   String[] f=payload.split("\\|",-1);if(f.length!=6)return Map.of("valid",false);UUID id=UUID.fromString(f[0]);long expiry=Long.parseLong(f[5]);Optional<LicenseRecord> record=records.findById(id);if(record.isEmpty()||!record.get().getLicenseKey().equals(token)||!"ACTIVE".equals(record.get().getStatus()))return Map.of("valid",false);
+   String[] f=payload.split("\\|",-1);if(f.length!=6)return Map.of("valid",false);UUID id=UUID.fromString(f[0]);UUID tenant=UUID.fromString(f[1]);long expiry=Long.parseLong(f[5]);Optional<LicenseRecord> record=records.findById(id);
+   if(record.isEmpty()||!record.get().getLicenseKey().equals(token)||!record.get().getTenantId().equals(tenant)||!record.get().getPlan().equals(f[2])||!record.get().getTerm().equals(f[3])||!"ACTIVE".equals(record.get().getStatus()))return Map.of("valid",false);
+   long storedExpiry=record.get().getExpiresAt()==null?0:record.get().getExpiresAt().getEpochSecond();if(storedExpiry!=expiry)return Map.of("valid",false);
    boolean active=expiry==0||Instant.now().getEpochSecond()<expiry;return Map.of("valid",active,"tenantId",f[1],"plan",f[2],"term",f[3],"expiresAt",expiry==0?"LIFETIME":Instant.ofEpochSecond(expiry).toString());
   }catch(Exception e){return Map.of("valid",false);}
  }
