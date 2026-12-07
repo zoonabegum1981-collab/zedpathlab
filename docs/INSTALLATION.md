@@ -1,16 +1,26 @@
 # Development installation
 Requirements: Java 21, Maven 3.9+, Node.js 22+, npm and Docker.
+
+## Start services
 1. Start PostgreSQL from the repository root: `docker compose up -d postgres`.
-2. Export database settings and a unique JWT secret from `backend/.env.example`. Generate a local JWT secret with `openssl rand -base64 48`; do not commit it or use sample values outside local development.
+2. Export database settings and a unique JWT secret from `backend/.env.example`. Generate a local JWT secret with `openssl rand -base64 48`; never commit it.
 3. Start API: `cd backend && mvn spring-boot:run`. Health endpoint: `http://localhost:8080/api/health`.
 4. Start web app: `cd frontend && npm install && npm run dev`. Open `http://localhost:5173`.
 5. Start desktop shell: `cd desktop && npm install && npm start`. The shell currently loads the local Vite server.
 
-## API foundation
-- `POST /api/auth/login` accepts `tenantId`, `email`, and `password`; successful login returns a 15-minute HS256 bearer token.
-- `GET /api/patients?page=0&size=25` lists only records in the authenticated token's tenant.
-- `POST /api/patients` creates a patient in the authenticated tenant.
-- `GET /api/patients/{id}` returns a patient only when it belongs to the authenticated tenant.
-- Login requires a pre-provisioned user whose password is stored as a BCrypt hash. No public user-registration endpoint is provided.
+## One-time first administrator
+Set `ZEDPATHLAB_BOOTSTRAP_ADMIN_ENABLED=true` and provide `BOOTSTRAP_LAB_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_FULL_NAME`, and a strong `BOOTSTRAP_ADMIN_PASSWORD` (minimum 14 characters) in the API process environment. Start the API once; it creates a tenant, LAB_ADMIN account and grants the current permission catalogue. The startup log prints the generated tenant UUID. **Immediately disable the bootstrap flag and remove the bootstrap password from the environment.** The bootstrap refuses to create an account if the email already exists. Do not expose bootstrap settings to the browser or commit them.
+The initial bootstrap account currently does not have MFA because the MFA enrollment and challenge flow remains a release requirement. Do not use it for real patient operations.
 
-A signed distributable installer is not yet produced by this baseline. Configure production hosting, HTTPS, a managed JWT signing secret, secure account provisioning, and Windows code signing before a release build. Do not use real patient data until the remaining release checklist is complete.
+## Implemented API foundation
+- `POST /api/auth/login` accepts `tenantId`, `email`, and `password`; returns a 15-minute HS256 bearer token containing tenant and permission claims.
+- `GET/POST /api/patients` and `GET /api/patients/{id}` provide tenant-scoped patient registry operations.
+- `GET/POST /api/catalogue/tests` and `GET /api/catalogue/tests/{id}` provide the test catalogue.
+- `GET/POST /api/orders` creates and lists orders with one or more catalogue tests.
+- `GET /api/specimens`, `POST /api/specimens`, and `POST /api/specimens/{id}/receive` track specimen collection and receipt.
+- `POST /api/results` and `GET /api/orders/{orderId}/results` enter and retrieve result observations.
+- `POST /api/orders/{orderId}/authorize` records a report authorization only when every ordered test has a result and the order is in progress.
+
+All clinical API endpoints require the corresponding permission code assigned to a role. The first bootstrap role receives all current permissions. The web client currently implements sign-in and patient registry; other workflows are API-only at this stage.
+
+A signed distributable installer is not yet produced. Authentication MFA, account recovery, audit event writing, report PDF generation, billing, live SMS, license administration, backup/restore and clinical/regulatory validation remain release requirements. Do not use real patient data until those controls and the release checklist are complete.
