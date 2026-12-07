@@ -1,0 +1,3 @@
+package com.zedcom.zedpathlab.catalogue;
+import java.util.*;import org.springframework.data.domain.*;import org.springframework.data.jpa.repository.JpaRepository;
+public interface LabTestRepository extends JpaRepository<LabTest,UUID>{Page<LabTest> findAllByTenantIdAndActiveTrue(UUID tenantId,Pageable pageable);boolean existsByTenantIdAndTestCodeIgnoreCase(UUID tenantId,String code);Optional<LabTest> findByIdAndTenantId(UUID id,UUID tenantId);}
