@@ -12,6 +12,13 @@ Requirements: Java 21, Maven 3.9+, Node.js 22+, npm and Docker.
 Set `ZEDPATHLAB_BOOTSTRAP_ADMIN_ENABLED=true` and provide `BOOTSTRAP_LAB_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_FULL_NAME`, and a strong `BOOTSTRAP_ADMIN_PASSWORD` (minimum 14 characters) in the API process environment. Start the API once; it creates a tenant, LAB_ADMIN account and grants the current permission catalogue. The startup log prints the generated tenant UUID. **Immediately disable the bootstrap flag and remove the bootstrap password from the environment.** The bootstrap refuses to create an account if the email already exists. Do not expose bootstrap settings to the browser or commit them.
 The initial bootstrap account currently does not have MFA because the MFA enrollment and challenge flow remains a release requirement. Do not use it for real patient operations.
 
+## RSA license keys
+Generate an RSA 3072-bit key pair offline. Keep the PKCS#8 private key only in a managed secret store; never commit it. Set `LICENSE_PRIVATE_KEY_B64` to the Base64-encoded DER PKCS#8 private key and `LICENSE_PUBLIC_KEY_B64` to the Base64-encoded DER SubjectPublicKeyInfo public key. License issuance fails closed if the private key is not configured; verification fails closed if the public key is unavailable.
+- `POST /api/admin/licenses` issues STARTER, PROFESSIONAL or ENTERPRISE licenses with TRIAL (15 days), MONTHLY, YEARLY or LIFETIME terms. Requires `LICENSE_ADMIN`.
+- `GET /api/admin/licenses` lists licenses for the signed-in tenant.
+- `POST /api/admin/licenses/{id}/revoke` revokes a tenant license.
+- `POST /api/licenses/verify` verifies a signed license token and active database record.
+
 ## Implemented API foundation
 - `POST /api/auth/login` accepts `tenantId`, `email`, and `password`; returns a 15-minute HS256 bearer token containing tenant and permission claims.
 - `GET/POST /api/patients` and `GET /api/patients/{id}` provide tenant-scoped patient registry operations.
@@ -21,6 +28,6 @@ The initial bootstrap account currently does not have MFA because the MFA enroll
 - `POST /api/results` and `GET /api/orders/{orderId}/results` enter and retrieve result observations.
 - `POST /api/orders/{orderId}/authorize` records a report authorization only when every ordered test has a result and the order is in progress.
 
-All clinical API endpoints require the corresponding permission code assigned to a role. The first bootstrap role receives all current permissions. The web client currently implements sign-in and patient registry; other workflows are API-only at this stage.
+All clinical API endpoints require the corresponding permission code assigned to a role. The first bootstrap role receives all current permissions. The web client currently implements sign-in and patient registry; other workflows and licensing are API-only at this stage.
 
-A signed distributable installer is not yet produced. Authentication MFA, account recovery, audit event writing, report PDF generation, billing, live SMS, license administration, backup/restore and clinical/regulatory validation remain release requirements. Do not use real patient data until those controls and the release checklist are complete.
+A signed distributable installer is not yet produced. Authentication MFA, account recovery, audit event writing, report PDF generation, billing, live SMS, and clinical/regulatory validation remain release requirements. Do not use real patient data until those controls and the release checklist are complete.
