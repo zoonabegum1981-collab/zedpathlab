@@ -1,0 +1,13 @@
+# Production release checklist
+- [ ] Authentication, MFA, recovery, session revocation and role/permission enforcement.
+- [ ] Tenant isolation at service and database boundaries; cross-tenant access tests.
+- [ ] Complete patient, catalogue, booking, specimen, result, authorization and billing workflows.
+- [ ] Immutable audit trails and controlled amendment/versioning of authorized reports.
+- [ ] Clinical calculations, reference intervals, units, flags and templates validated by qualified laboratory staff.
+- [ ] Secure PDF generation, access control, retention and download auditing.
+- [ ] Approved SMS provider, consent, delivery callbacks, OTP/expiring links and secret rotation.
+- [ ] Signed license issuance/verification, offline policy, expiry, revocation and admin utility.
+- [ ] Unit, integration, API, security, migration and end-to-end tests.
+- [ ] Encryption, TLS, rate limiting, vulnerability scanning, backup/restore, monitoring and incident response.
+- [ ] Windows installer tested on supported versions; executable and updates signed.
+- [ ] Privacy, regulatory, clinical safety and operational review before patient use.
