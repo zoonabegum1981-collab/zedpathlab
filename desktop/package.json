@@ -1,1 +1,29 @@
-{"name":"zedpathlab-desktop","version":"0.1.0","private":true,"main":"main.cjs","scripts":{"start":"electron .","dist:win":"electron-builder --win nsis"},"devDependencies":{"electron":"^34.0.0","electron-builder":"^25.1.8"},"build":{"appId":"com.zedcom.zedpathlab","productName":"ZedPathLab","files":["main.cjs","preload.cjs"],"win":{"target":["nsis"],"artifactName":"ZedPathLab-Setup-${version}.${ext}"},"nsis":{"oneClick":false,"perMachine":true,"allowToChangeInstallationDirectory":true}}}
+{
+  "name": "zedpathlab-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.zedcom.zedpathlab",
+    "productName": "ZedPathLab",
+    "files": ["main.cjs", "preload.cjs"],
+    "extraResources": [{"from": "../frontend/dist", "to": "web"}],
+    "win": {
+      "target": ["nsis"],
+      "artifactName": "ZedPathLab-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
