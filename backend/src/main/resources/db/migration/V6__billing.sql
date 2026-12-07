@@ -18,7 +18,8 @@ CREATE TABLE invoice (
  created_by UUID NOT NULL REFERENCES app_user(id),
  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
  issued_at TIMESTAMPTZ,
- UNIQUE(tenant_id,invoice_number)
+ UNIQUE(tenant_id,invoice_number),
+ UNIQUE(id,tenant_id)
 );
 CREATE TABLE invoice_item (
  id UUID PRIMARY KEY,
@@ -31,13 +32,14 @@ CREATE TABLE invoice_item (
 CREATE TABLE invoice_payment (
  id UUID PRIMARY KEY,
  tenant_id UUID NOT NULL REFERENCES lab_tenant(id),
- invoice_id UUID NOT NULL REFERENCES invoice(id),
+ invoice_id UUID NOT NULL,
  amount NUMERIC(14,2) NOT NULL CHECK (amount > 0),
  currency CHAR(3) NOT NULL,
  method VARCHAR(20) NOT NULL CHECK (method IN ('CASH','CARD','BANK_TRANSFER','UPI','OTHER')),
  reference VARCHAR(100),
  received_by UUID NOT NULL REFERENCES app_user(id),
- received_at TIMESTAMPTZ NOT NULL DEFAULT now()
+ received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ FOREIGN KEY(invoice_id,tenant_id) REFERENCES invoice(id,tenant_id)
 );
 CREATE INDEX idx_invoice_tenant_status ON invoice(tenant_id,status,created_at DESC);
 CREATE INDEX idx_invoice_payment_tenant_invoice ON invoice_payment(tenant_id,invoice_id,received_at DESC);
