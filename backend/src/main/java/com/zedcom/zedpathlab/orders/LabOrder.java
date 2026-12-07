@@ -11,5 +11,6 @@ public class LabOrder{
  @Column(name="created_by") private UUID createdBy;
  protected LabOrder(){}
  public LabOrder(UUID tenant,UUID patient,String number,UUID actor){tenantId=tenant;patientId=patient;orderNumber=number;createdBy=actor;}
+ public void setStatus(String value){status=value;}
  public UUID getId(){return id;}public UUID getPatientId(){return patientId;}public String getOrderNumber(){return orderNumber;}public String getStatus(){return status;}public Instant getOrderedAt(){return orderedAt;}
 }
