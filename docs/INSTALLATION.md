@@ -19,15 +19,20 @@ Generate an RSA 3072-bit key pair offline. Keep the PKCS#8 private key only in a
 - `POST /api/admin/licenses/{id}/revoke` revokes a tenant license.
 - `POST /api/licenses/verify` verifies a signed license token and active database record.
 
+## SMS provider
+SMS is disabled by default. For Twilio, set `ZEDPATHLAB_SMS_PROVIDER=twilio` and configure `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` in the API secret store. The patient record must have a phone number and explicit SMS consent. Consent can be granted at registration or managed with `PATCH /api/patients/{id}/sms-consent` using `PATIENT_CONSENT_MANAGE`.
+After specimen collection and report authorization, the API queues status-only notifications after the database transaction commits. Message text does not include patient names, test results, report contents, or passwords. Delivery attempts are recorded in `sms_outbox`. **A short-lived secure report link/OTP flow and delivery callback reconciliation are not implemented yet**; the report-ready SMS asks the patient to sign in to the portal or contact the laboratory.
+
 ## Implemented API foundation
 - `POST /api/auth/login` accepts `tenantId`, `email`, and `password`; returns a 15-minute HS256 bearer token containing tenant and permission claims.
-- `GET/POST /api/patients` and `GET /api/patients/{id}` provide tenant-scoped patient registry operations.
+- `GET/POST /api/patients`, `GET /api/patients/{id}`, and `PATCH /api/patients/{id}/sms-consent` provide tenant-scoped patient registry and consent operations.
 - `GET/POST /api/catalogue/tests` and `GET /api/catalogue/tests/{id}` provide the test catalogue.
 - `GET/POST /api/orders` creates and lists orders with one or more catalogue tests.
 - `GET /api/specimens`, `POST /api/specimens`, and `POST /api/specimens/{id}/receive` track specimen collection and receipt.
 - `POST /api/results` and `GET /api/orders/{orderId}/results` enter and retrieve result observations.
-- `POST /api/orders/{orderId}/authorize` records a report authorization only when every ordered test has a result and the order is in progress.
+- `POST /api/orders/{orderId}/authorize` records report authorization only when every ordered test has a result and the order is in progress.
+- `GET /api/orders/{orderId}/report.pdf` creates a PDF only for an authorized report; requires `RESULT_READ`.
 
 All clinical API endpoints require the corresponding permission code assigned to a role. The first bootstrap role receives all current permissions. The web client currently implements sign-in and patient registry; other workflows and licensing are API-only at this stage.
 
-A signed distributable installer is not yet produced. Authentication MFA, account recovery, audit event writing, report PDF generation, billing, live SMS, and clinical/regulatory validation remain release requirements. Do not use real patient data until those controls and the release checklist are complete.
+A signed distributable installer is not yet produced. Authentication MFA, account recovery, secure report access links/OTP, delivery callbacks, billing, license admin UI, automated clinical integration tests, backup/restore and clinical/regulatory validation remain release requirements. Do not use real patient data until those controls and the release checklist are complete.
