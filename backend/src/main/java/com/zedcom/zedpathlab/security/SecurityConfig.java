@@ -55,7 +55,7 @@ public class SecurityConfig {
     return http.csrf(csrf -> csrf.disable())
       .cors(Customizer.withDefaults())
       .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-      .authorizeHttpRequests(a -> a.requestMatchers("/api/auth/login", "/api/licenses/verify", "/api/health", "/actuator/health/**").permitAll().anyRequest().authenticated())
+      .authorizeHttpRequests(a -> a.requestMatchers("/api/auth/login", "/api/licenses/verify", "/api/public/reports/access", "/api/health", "/actuator/health/**").permitAll().anyRequest().authenticated())
       .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(converter)))
       .build();
   }
