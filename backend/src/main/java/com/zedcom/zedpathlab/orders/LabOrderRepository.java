@@ -1,0 +1,3 @@
+package com.zedcom.zedpathlab.orders;
+import java.util.*;import org.springframework.data.domain.*;import org.springframework.data.jpa.repository.JpaRepository;
+public interface LabOrderRepository extends JpaRepository<LabOrder,UUID>{Page<LabOrder> findAllByTenantId(UUID tenantId,Pageable pageable);boolean existsByTenantIdAndOrderNumber(UUID tenantId,String orderNumber);Optional<LabOrder> findByIdAndTenantId(UUID id,UUID tenantId);}
