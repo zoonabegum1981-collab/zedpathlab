@@ -14,16 +14,29 @@
   "build": {
     "appId": "com.zedcom.zedpathlab",
     "productName": "ZedPathLab",
-    "files": ["main.cjs", "preload.cjs"],
-    "extraResources": [{"from": "../frontend/dist", "to": "web"}],
+    "files": [
+      "main.cjs",
+      "preload.cjs"
+    ],
+    "extraResources": [
+      {
+        "from": "../frontend/dist",
+        "to": "web"
+      }
+    ],
     "win": {
-      "target": ["nsis"],
+      "target": [
+        "nsis"
+      ],
       "artifactName": "ZedPathLab-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": true,
       "allowToChangeInstallationDirectory": true
+    },
+    "directories": {
+      "output": "release"
     }
   }
 }
