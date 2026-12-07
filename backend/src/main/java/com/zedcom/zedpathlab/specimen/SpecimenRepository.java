@@ -1,0 +1,3 @@
+package com.zedcom.zedpathlab.specimen;
+import java.util.*;import org.springframework.data.domain.*;import org.springframework.data.jpa.repository.JpaRepository;
+public interface SpecimenRepository extends JpaRepository<Specimen,UUID>{Page<Specimen> findAllByTenantId(UUID tenantId,Pageable pageable);Optional<Specimen> findByIdAndTenantId(UUID id,UUID tenantId);boolean existsByTenantIdAndAccessionNumber(UUID tenantId,String accessionNumber);}
