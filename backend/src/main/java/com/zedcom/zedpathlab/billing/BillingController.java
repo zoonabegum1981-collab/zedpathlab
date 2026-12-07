@@ -5,8 +5,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.http.*;
@@ -44,7 +42,7 @@ public class BillingController {
   private InvoiceView view(UUID tenant, UUID id) {
     Map<String,Object> row=jdbc.queryForMap("select i.*, coalesce((select sum(p.amount) from invoice_payment p where p.invoice_id=i.id and p.tenant_id=i.tenant_id),0) paid_amount from invoice i where i.id=? and i.tenant_id=?",id,tenant);
     List<InvoiceItemView> items=jdbc.query("select id,description,quantity,unit_price,line_total from invoice_item where invoice_id=? order by id",(rs,n)->new InvoiceItemView((UUID)rs.getObject("id"),rs.getString("description"),rs.getBigDecimal("quantity"),rs.getBigDecimal("unit_price"),rs.getBigDecimal("line_total")),id);
-    return new InvoiceView((UUID)row.get("id"),(String)row.get("invoice_number"),(UUID)row.get("patient_id"),(UUID)row.get("order_id"),(String)row.get("status"),((String)row.get("currency")).trim(),(BigDecimal)row.get("subtotal"),(BigDecimal)row.get("tax_amount"),(BigDecimal)row.get("total_amount"),(BigDecimal)row.get("paid_amount"),((java.sql.Timestamp)row.get("created_at")).toInstant(),row.get("issued_at")==null?null:((java.sql.Timestamp)row.get("issued_at")).toInstant(),items);
+    return new InvoiceView((UUID)row.get("id"),(String)row.get("invoice_number"),(UUID)row.get("patient_id"),(UUID)row.get("order_id"),(String)row.get("status"),((String)row.get("currency")).trim(),(BigDecimal)row.get("subtotal"),(BigDecimal)row.get("tax_amount"),(BigDecimal)row.get("total_amount"),(BigDecimal)row.get("paid_amount"),toInstant(row.get("created_at")),toInstant(row.get("issued_at")),items);
   }
 
   @GetMapping @PreAuthorize("hasAuthority('BILLING_READ')")
@@ -116,6 +114,13 @@ public class BillingController {
     UUID tenant=tenant(jwt);
     if(jdbc.queryForObject("select count(*) from invoice where id=? and tenant_id=?",Integer.class,id,tenant)==0)return ResponseEntity.notFound().build();
     return ResponseEntity.ok(jdbc.query("select id,amount,currency,method,reference,received_at from invoice_payment where invoice_id=? and tenant_id=? order by received_at desc",(rs,n)->new PaymentView((UUID)rs.getObject("id"),rs.getBigDecimal("amount"),rs.getString("currency").trim(),rs.getString("method"),rs.getString("reference"),rs.getTimestamp("received_at").toInstant()),id,tenant));
+  }
+  private Instant toInstant(Object value) {
+    if (value == null) return null;
+    if (value instanceof java.sql.Timestamp timestamp) return timestamp.toInstant();
+    if (value instanceof java.time.OffsetDateTime offset) return offset.toInstant();
+    if (value instanceof Instant instant) return instant;
+    throw new IllegalStateException("Unsupported timestamp type from database");
   }
   private UUID tenant(Jwt jwt){return UUID.fromString(jwt.getClaimAsString("tenant_id"));}
   private UUID actor(Jwt jwt){return UUID.fromString(jwt.getSubject());}
