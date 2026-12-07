@@ -8,5 +8,6 @@ public class LabOrderItem{
  @Column(nullable=false) private String status="PENDING";
  protected LabOrderItem(){}
  public LabOrderItem(UUID orderId,UUID testId){this.orderId=orderId;this.testId=testId;}
+ public void setStatus(String value){status=value;}
  public UUID getId(){return id;}public UUID getOrderId(){return orderId;}public UUID getTestId(){return testId;}public String getStatus(){return status;}
 }
