@@ -5,7 +5,7 @@ Requirements: Java 21, Maven 3.9+, Node.js 22+, npm and Docker.
 1. Start PostgreSQL from the repository root: `docker compose up -d postgres`.
 2. Export database settings and a unique JWT secret from `backend/.env.example`. Generate a local JWT secret with `openssl rand -base64 48`; never commit it.
 3. Start API: `cd backend && mvn spring-boot:run`. Health endpoint: `http://localhost:8080/api/health`.
-4. Set `VITE_API_BASE_URL` using `frontend/.env.example`, then start the web app: `cd frontend && npm install && npm run dev`. Open `http://localhost:5173`.
+4. Copy `frontend/.env.example` to `frontend/.env`, set `VITE_API_BASE_URL`, then start the web app: `cd frontend && npm install && npm run dev`. Open `http://localhost:5173`.
 5. Start desktop shell for development: `cd desktop && npm install && npm start`. In packaged builds Electron serves the bundled React web assets locally; the API remains a separately hosted service.
 
 ## One-time first administrator
