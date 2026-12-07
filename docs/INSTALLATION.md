@@ -6,7 +6,7 @@ Requirements: Java 21, Maven 3.9+, Node.js 22+, npm and Docker.
 2. Export database settings and a unique JWT secret from `backend/.env.example`. Generate a local JWT secret with `openssl rand -base64 48`; never commit it.
 3. Start API: `cd backend && mvn spring-boot:run`. Health endpoint: `http://localhost:8080/api/health`.
 4. Start web app: `cd frontend && npm install && npm run dev`. Open `http://localhost:5173`.
-5. Start desktop shell: `cd desktop && npm install && npm start`. The shell currently loads the local Vite server.
+5. Start desktop shell for development: `cd desktop && npm install && npm start`. In packaged builds Electron serves the bundled React web assets locally; the API remains a separately hosted service.
 
 ## One-time first administrator
 Set `ZEDPATHLAB_BOOTSTRAP_ADMIN_ENABLED=true` and provide `BOOTSTRAP_LAB_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_FULL_NAME`, and a strong `BOOTSTRAP_ADMIN_PASSWORD` (minimum 14 characters) in the API process environment. Start the API once; it creates a tenant, LAB_ADMIN account and grants the current permission catalogue. The startup log prints the generated tenant UUID. **Immediately disable the bootstrap flag and remove the bootstrap password from the environment.** The bootstrap refuses to create an account if the email already exists. Do not expose bootstrap settings to the browser or commit them.
