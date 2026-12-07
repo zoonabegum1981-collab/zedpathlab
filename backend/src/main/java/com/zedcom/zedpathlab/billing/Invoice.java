@@ -1,9 +1,0 @@
-package com.zedcom.zedpathlab.billing;
-import jakarta.persistence.*;import java.math.BigDecimal;import java.time.Instant;import java.util.UUID;
-@Entity @Table(name="invoice",uniqueConstraints=@UniqueConstraint(columnNames={"tenant_id","invoice_number"}))
-public class Invoice{
- @Id private UUID id;@Column(name="tenant_id",nullable=false) private UUID tenantId;@Column(name="patient_id",nullable=false) private UUID patientId;@Column(name="order_id",nullable=false) private UUID orderId;@Column(name="invoice_number",nullable=false) private String invoiceNumber;@Column(nullable=false) private String currency;@Column(nullable=false) private String status;@Column(nullable=false,precision=14,scale=2) private BigDecimal subtotal;@Column(name="tax_amount",nullable=false,precision=14,scale=2) private BigDecimal taxAmount;@Column(name="total_amount",nullable=false,precision=14,scale=2) private BigDecimal totalAmount;@Column(name="created_at",nullable=false) private Instant createdAt=Instant.now();@Column(name="created_by") private UUID createdBy;
- protected Invoice(){}
- public Invoice(UUID id,UUID tenant,UUID patient,UUID order,String number,String currency,BigDecimal subtotal,BigDecimal tax,UUID actor){this.id=id;tenantId=tenant;patientId=patient;orderId=order;invoiceNumber=number;this.currency=currency;this.subtotal=subtotal;taxAmount=tax;totalAmount=subtotal.add(tax);status="OPEN";createdBy=actor;}
- public void setStatus(String value){status=value;}public UUID getId(){return id;}public UUID getTenantId(){return tenantId;}public UUID getPatientId(){return patientId;}public UUID getOrderId(){return orderId;}public String getInvoiceNumber(){return invoiceNumber;}public String getCurrency(){return currency;}public String getStatus(){return status;}public BigDecimal getSubtotal(){return subtotal;}public BigDecimal getTaxAmount(){return taxAmount;}public BigDecimal getTotalAmount(){return totalAmount;}public Instant getCreatedAt(){return createdAt;}
-}
