@@ -19,7 +19,10 @@ Requirements: Java 21, Maven 3.9+, Node.js 22+, npm, Docker.
 
 Copy settings from `backend/.env.example` into your local environment. Never commit secrets or real patient information.
 
+## Current implementation
+The repository currently includes JWT sign-in and permission checks, tenant-scoped patient/catalogue/order/specimen/result/report APIs, authorized-report PDF output, consent-aware status SMS (Twilio adapter; disabled by default), RSA-signed license issuance/verification, invoice/payment APIs, and React screens for patient registration, billing and license administration. Electron packages the web client for Windows through the CI workflow.
+
 ## Release status
-This is a foundation, not a clinically validated production release. Authentication, MFA, tenant-enforced authorization, full clinical workflows, audit verification, secure PDF, provider-backed SMS, signed license management, automated tests, backups, monitoring, regulatory review and a signed Windows installer remain release gates. Do not use with real patient data until these are implemented and independently verified.
+This is a development baseline, not a clinically validated production release. MFA, account recovery, complete clinical workflow screens, secure patient report links/OTP, SMS delivery callbacks, tax/accounting jurisdiction review, backup/restore, monitoring, security testing, clinical validation, installer signing and operational/regulatory review remain release gates. Build success does not establish clinical correctness or production security. Do not use with real patient data until the release checklist is complete and independently verified.
 
 ZEDCOM Solutions · HABIB COMPLEX, KARAN NAGAR, SRINAGAR - 190010
