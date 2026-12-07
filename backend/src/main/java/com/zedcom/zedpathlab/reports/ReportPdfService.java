@@ -1,0 +1,21 @@
+package com.zedcom.zedpathlab.reports;
+import com.zedcom.zedpathlab.catalogue.*;import com.zedcom.zedpathlab.orders.*;import com.zedcom.zedpathlab.patient.*;import com.zedcom.zedpathlab.results.*;
+import java.io.*;import java.nio.charset.StandardCharsets;import java.util.*;
+import org.apache.pdfbox.pdmodel.*;import org.apache.pdfbox.pdmodel.common.PDRectangle;import org.apache.pdfbox.pdmodel.font.*;import org.apache.pdfbox.pdmodel.PDPageContentStream;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;
+@Service
+public class ReportPdfService{
+ private final LabOrderRepository orders;private final LabOrderItemRepository items;private final PatientRepository patients;private final LabTestRepository tests;private final TestResultRepository results;private final ReportAuthorizationRepository authorizations;
+ public ReportPdfService(LabOrderRepository o,LabOrderItemRepository i,PatientRepository p,LabTestRepository t,TestResultRepository r,ReportAuthorizationRepository a){orders=o;items=i;patients=p;tests=t;results=r;authorizations=a;}
+ @Transactional(readOnly=true) public byte[] generate(UUID tenant,UUID orderId){
+  LabOrder order=orders.findByIdAndTenantId(orderId,tenant).orElseThrow();Patient patient=patients.findByIdAndTenantId(order.getPatientId(),tenant).orElseThrow();List<LabOrderItem> orderItems=items.findAllByOrderId(orderId);List<ReportAuthorization> auth=authorizations.findAllByOrderIdOrderByReportVersionDesc(orderId);if(auth.isEmpty())throw new IllegalStateException("Report has not been authorized");
+  List<String> lines=new ArrayList<>();lines.add("ZEDPATHLAB | ZEDCOM SOLUTIONS");lines.add("LABORATORY TEST REPORT");lines.add("");lines.add("Patient: "+patient.getFullName());lines.add("Patient ID: "+patient.getPatientNumber());lines.add("Date of birth: "+(patient.getDateOfBirth()==null?"Not recorded":patient.getDateOfBirth()));lines.add("Order number: "+order.getOrderNumber());lines.add("Order date: "+order.getOrderedAt());lines.add("Report version: "+auth.get(0).getReportVersion());lines.add("Authorized at: "+auth.get(0).getAuthorizedAt());lines.add("");lines.add("RESULTS");lines.add("------------------------------------------------------------");
+  for(LabOrderItem item:orderItems){String testName=tests.findByIdAndTenantId(item.getTestId(),tenant).map(LabTest::getTestName).orElse("Test");lines.add(testName);List<TestResult> testResults=results.findAllByOrderItemIdIn(List.of(item.getId()));for(TestResult result:testResults){String value=result.getValueNumeric()!=null?result.getValueNumeric().toPlainString():Objects.toString(result.getValueText(),"");lines.add("  "+result.getAnalyteName()+": "+value+" "+Objects.toString(result.getUnit(),"")+"  ["+Objects.toString(result.getAbnormalFlag(),"UNKNOWN")+"]");if(result.getReferenceRange()!=null)lines.add("  Reference range: "+result.getReferenceRange());}lines.add("");}
+  lines.add("Authorized by user ID: "+auth.get(0).getAuthorizedBy());lines.add("");lines.add("This report is confidential. Verify patient identity before clinical use.");
+  try(PDDocument document=new PDDocument();ByteArrayOutputStream output=new ByteArrayOutputStream()){
+   PDFont font=new PDType1Font(Standard14Fonts.FontName.HELVETICA);PDFont bold=new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);int cursor=0;
+   while(cursor<lines.size()){PDPage page=new PDPage(PDRectangle.LETTER);document.addPage(page);try(PDPageContentStream stream=new PDPageContentStream(document,page)){stream.beginText();stream.setFont(font,10);stream.newLineAtOffset(48,744);int count=0;while(cursor<lines.size()&&count<38){String line=ascii(lines.get(cursor++));if(line.equals("ZEDPATHLAB | ZEDCOM SOLUTIONS")||line.equals("LABORATORY TEST REPORT")||line.equals("RESULTS"))stream.setFont(bold,11);else stream.setFont(font,10);stream.showText(line.length()>105?line.substring(0,105):line);stream.newLineAtOffset(0,-18);count++;}stream.endText();}}
+   document.save(output);return output.toByteArray();
+  }catch(IOException e){throw new IllegalStateException("Unable to render report PDF",e);}
+ }
+ private String ascii(String value){String normalized=value.replaceAll("[^\\x20-\\x7E]","?");return normalized.replace("\\","/");}
+}
