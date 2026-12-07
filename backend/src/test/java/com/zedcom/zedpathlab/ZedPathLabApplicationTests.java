@@ -1,14 +1,18 @@
 package com.zedcom.zedpathlab;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import com.zedcom.zedpathlab.reports.ReportAccessService;
 
 @SpringBootTest
 class ZedPathLabApplicationTests {
   @Autowired JdbcTemplate jdbc;
+  @Autowired ReportAccessService reportAccess;
 
   @Test
   void applicationContextStartsAndAllMigrationsAreApplied() {
@@ -30,5 +34,17 @@ class ZedPathLabApplicationTests {
           Integer.class, table);
       assertThat(count).as("table %s should exist", table).isEqualTo(1);
     }
+  }
+
+  @Test
+  @Transactional
+  void reportAccessLinkIsSingleUse() {
+    UUID tenant=UUID.randomUUID(), patient=UUID.randomUUID(), order=UUID.randomUUID();
+    jdbc.update("insert into lab_tenant(id,legal_name,display_name) values(?,?,?)",tenant,"Test Lab","Test Lab");
+    jdbc.update("insert into patient(id,tenant_id,patient_number,full_name) values(?,?,?,?)",patient,tenant,"TEST-"+patient,"Test Patient");
+    jdbc.update("insert into lab_order(id,tenant_id,patient_id,order_number) values(?,?,?,?)",order,tenant,patient,"ORD-"+order);
+    String token=reportAccess.issue(tenant,patient,order);
+    assertThat(reportAccess.consume(token)).isPresent();
+    assertThat(reportAccess.consume(token)).isEmpty();
   }
 }
