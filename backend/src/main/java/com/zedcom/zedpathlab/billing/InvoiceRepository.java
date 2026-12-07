@@ -1,0 +1,3 @@
+package com.zedcom.zedpathlab.billing;
+import java.util.*;import org.springframework.data.domain.*;import org.springframework.data.jpa.repository.JpaRepository;
+public interface InvoiceRepository extends JpaRepository<Invoice,UUID>{Page<Invoice> findAllByTenantId(UUID tenantId,Pageable pageable);Optional<Invoice> findByIdAndTenantId(UUID id,UUID tenantId);boolean existsByTenantIdAndInvoiceNumber(UUID tenantId,String invoiceNumber);}
