@@ -5,7 +5,7 @@ Requirements: Java 21, Maven 3.9+, Node.js 22+, npm and Docker.
 1. Start PostgreSQL from the repository root: `docker compose up -d postgres`.
 2. Export database settings and a unique JWT secret from `backend/.env.example`. Generate a local JWT secret with `openssl rand -base64 48`; never commit it.
 3. Start API: `cd backend && mvn spring-boot:run`. Health endpoint: `http://localhost:8080/api/health`.
-4. Start web app: `cd frontend && npm install && npm run dev`. Open `http://localhost:5173`.
+4. Set `VITE_API_BASE_URL` using `frontend/.env.example`, then start the web app: `cd frontend && npm install && npm run dev`. Open `http://localhost:5173`.
 5. Start desktop shell for development: `cd desktop && npm install && npm start`. In packaged builds Electron serves the bundled React web assets locally; the API remains a separately hosted service.
 
 ## One-time first administrator
@@ -21,7 +21,7 @@ Generate an RSA 3072-bit key pair offline. Keep the PKCS#8 private key only in a
 
 ## SMS provider
 SMS is disabled by default. For Twilio, set `ZEDPATHLAB_SMS_PROVIDER=twilio` and configure `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` in the API secret store. The patient record must have a phone number and explicit SMS consent. Consent can be granted at registration or managed with `PATCH /api/patients/{id}/sms-consent` using `PATIENT_CONSENT_MANAGE`.
-After specimen collection and report authorization, the API queues notifications after the database transaction commits. Sample messages contain status only. Report-ready messages include a random, hashed-at-rest, one-time report link that expires after 15 minutes and can be redeemed once; the public endpoint returns the PDF only after consuming a valid token. Message text does not include patient names, test results, report contents, or passwords. Delivery attempts are recorded in `sms_outbox`. Set `PUBLIC_REPORT_BASE_URL` to the externally reachable API base URL. The link is bearer access: anyone who obtains it can access that report until it expires or is consumed, so treat the URL as confidential. Delivery callback reconciliation and optional OTP verification remain unimplemented.
+After specimen collection and report authorization, the API queues notifications after the database transaction commits. Sample messages contain status only. Report-ready messages include a random, hashed-at-rest, one-time report link that expires after 15 minutes and can be redeemed once; the public endpoint returns the PDF only after consuming a valid token. Message text does not include patient names, test results, report contents, or passwords. Delivery attempts are recorded in `sms_outbox`. Set `PUBLIC_REPORT_BASE_URL` to the externally reachable API base URL. Configure `ZEDPATHLAB_SECURITY_ALLOWED_ORIGIN_PATTERNS` for the exact web origin and local Electron origin patterns. The link is bearer access: anyone who obtains it can access that report until it expires or is consumed, so treat the URL as confidential. Delivery callback reconciliation and optional OTP verification remain unimplemented.
 
 ## Implemented API foundation
 - `POST /api/auth/login` accepts `tenantId`, `email`, and `password`; returns a 15-minute HS256 bearer token containing tenant and permission claims.
