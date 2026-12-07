@@ -1,0 +1,24 @@
+package com.zedcom.zedpathlab.security;
+import jakarta.validation.Valid;import jakarta.validation.constraints.*;
+import java.time.Instant;import java.util.*;
+import org.springframework.http.*;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.web.bind.annotation.*;
+@RestController @RequestMapping("/api/auth")
+public class AuthController {
+ private final AppUserRepository users;private final PasswordEncoder passwords;private final JwtEncoder encoder;
+ public AuthController(AppUserRepository users,PasswordEncoder passwords,JwtEncoder encoder){this.users=users;this.passwords=passwords;this.encoder=encoder;}
+ public record LoginRequest(@NotNull UUID tenantId,@Email @NotBlank String email,@NotBlank String password){}
+ public record LoginResponse(String accessToken,String tokenType,long expiresIn,String displayName){}
+ @PostMapping("/login") public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request){
+  Optional<AppUser> found=users.findByTenantIdAndEmailIgnoreCase(request.tenantId(),request.email());
+  if(found.isEmpty()||!found.get().isActive()||!passwords.matches(request.password(),found.get().getPasswordHash()))return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error","Invalid credentials"));
+  AppUser user=found.get();Instant now=Instant.now();long ttl=900;
+  List<String> roles=user.getRoles().stream().map(AppRole::getCode).toList();
+  JwtClaimsSet claims=JwtClaimsSet.builder().issuer("zedpathlab").issuedAt(now).expiresAt(now.plusSeconds(ttl)).subject(user.getId().toString()).claim("tenant_id",user.getTenantId().toString()).claim("roles",roles).build();
+  JwsHeader header=JwsHeader.with(MacAlgorithm.HS256).build();String token=encoder.encode(JwtEncoderParameters.from(header,claims)).getTokenValue();
+  return ResponseEntity.ok(new LoginResponse(token,"Bearer",ttl,user.getFullName()));
+ }
+}
