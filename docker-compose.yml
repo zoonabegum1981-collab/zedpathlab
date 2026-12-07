@@ -1,0 +1,17 @@
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: zedpathlab
+      POSTGRES_USER: zedpathlab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_only_change_me}
+    ports: ["5432:5432"]
+    volumes: [zedpathlab_pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zedpathlab -d zedpathlab"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  zedpathlab_pgdata:
