@@ -10,7 +10,6 @@ import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,7 +18,6 @@ public class MfaService {
   private final JdbcTemplate jdbc;
   private final TotpService totp;
   private final ObjectProvider<MfaSecretCipher> cipherProvider;
-  private final PasswordEncoder passwords;
   private final AppUserRepository users;
   private final AuditService audit;
   private final SecureRandom random = new SecureRandom();
@@ -29,9 +27,9 @@ public class MfaService {
   public record Verification(boolean accepted, boolean recoveryCodeUsed, UUID userId, UUID tenantId) {}
 
   public MfaService(JdbcTemplate jdbc, TotpService totp, ObjectProvider<MfaSecretCipher> cipherProvider,
-      PasswordEncoder passwords, AppUserRepository users, AuditService audit) {
+      AppUserRepository users, AuditService audit) {
     this.jdbc=jdbc; this.totp=totp; this.cipherProvider=cipherProvider;
-    this.passwords=passwords; this.users=users; this.audit=audit;
+    this.users=users; this.audit=audit;
   }
 
   private MfaSecretCipher cipher() {
@@ -86,7 +84,7 @@ public class MfaService {
       String display=raw.substring(0,6)+"-"+raw.substring(6,12)+"-"+raw.substring(12);
       codes.add(display);
       jdbc.update("insert into user_mfa_recovery_code(user_id,tenant_id,code_hash) values(?,?,?)",
-        userId,tenantId,passwords.encode(normalizeRecovery(display)));
+        userId,tenantId,hashRecovery(normalizeRecovery(display)));
     }
     audit.record(tenantId,userId,"AUTH_MFA_ENABLED","APP_USER",userId);
     return codes;
@@ -160,7 +158,7 @@ public class MfaService {
       "select id,code_hash from user_mfa_recovery_code where user_id=? and tenant_id=? and used_at is null",
       (rs,n)->Map.entry(rs.getObject(1,UUID.class),rs.getString(2)),c.userId(),c.tenantId());
     for(var row:rows) {
-      if(passwords.matches(normalizeRecovery(code),row.getValue())) {
+      if(matchesRecovery(normalizeRecovery(code),row.getValue())) {
         return jdbc.update("update user_mfa_recovery_code set used_at=now() where id=? and used_at is null",row.getKey())==1;
       }
     }
@@ -184,6 +182,19 @@ public class MfaService {
 
   private void consumeChallenge(String raw) {
     jdbc.update("update mfa_auth_challenge set consumed_at=now() where token_hash=? and consumed_at is null",sha256(raw));
+  }
+
+  private String hashRecovery(String normalizedCode) {
+    byte[] salt=new byte[16]; random.nextBytes(salt);
+    String saltHex=HexFormat.of().formatHex(salt);
+    return saltHex+":"+sha256(saltHex+":"+normalizedCode);
+  }
+
+  private static boolean matchesRecovery(String normalizedCode,String stored) {
+    if(stored==null || !stored.matches("[0-9a-f]{32}:[0-9a-f]{64}")) return false;
+    String[] parts=stored.split(":",2);
+    return MessageDigest.isEqual(parts[1].getBytes(StandardCharsets.US_ASCII),
+        sha256(parts[0]+":"+normalizedCode).getBytes(StandardCharsets.US_ASCII));
   }
 
   private static String normalizeRecovery(String code) {
