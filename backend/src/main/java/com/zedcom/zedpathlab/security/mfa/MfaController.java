@@ -102,7 +102,7 @@ public class MfaController {
       .map(AppPermission::getCode).distinct().sorted().collect(Collectors.toList());
     JwtClaimsSet claims=JwtClaimsSet.builder().issuer("zedpathlab").issuedAt(now).expiresAt(now.plusSeconds(ttl))
       .subject(user.getId().toString()).claim("tenant_id",user.getTenantId().toString())
-      .claim("token_version",user.getTokenVersion()).claim("permissions",permissions).build();
+      .claim("token_version",user.getTokenVersion()).claim("permissions",permissions).claim("mfa",true).build();
     String token=encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(),claims)).getTokenValue();
     return new LoginResponse(token,"Bearer",ttl,user.getFullName(),recovery);
   }
