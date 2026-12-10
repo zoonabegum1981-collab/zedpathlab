@@ -141,7 +141,7 @@ class AccountRecoveryTokenTest {
     ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
     verify(mailSender).send(captor.capture());
     String[] lines = captor.getValue().getText().split("\\R");
-    int marker = Arrays.asList(lines).indexOf("Your one-time security token:");
+    int marker = Arrays.asList(lines).indexOf("Your one-time security token is:");
     assertThat(marker).isGreaterThanOrEqualTo(0);
     return lines[marker + 1];
   }
