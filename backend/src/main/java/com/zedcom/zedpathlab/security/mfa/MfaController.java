@@ -40,7 +40,7 @@ public class MfaController {
     if(!enabled) return ResponseEntity.status(404).body(Map.of("error","MFA is not enabled"));
     try {
       MfaService.Challenge challenge=mfa.validateSetupChallenge(request.challengeToken());
-      return ResponseEntity.ok(mfa.beginEnrollment(challenge.userId(),challenge.tenantId()));
+      return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(mfa.beginEnrollment(challenge.userId(),challenge.tenantId()));
     } catch(IllegalArgumentException ex) {
       return ResponseEntity.status(401).body(Map.of("error","MFA setup session is invalid or expired"));
     }
@@ -54,7 +54,7 @@ public class MfaController {
       AppUser user=users.findById(challenge.userId()).filter(u -> u.isActive() && u.getTenantId().equals(challenge.tenantId())).orElseThrow(() -> new IllegalArgumentException("Account is inactive"));
       List<String> recovery=mfa.confirmEnrollment(challenge.userId(),challenge.tenantId(),request.code());
       mfa.consumeSetupChallenge(request.challengeToken());
-      return ResponseEntity.ok(issue(user,recovery));
+      return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(issue(user,recovery));
     } catch(IllegalArgumentException ex) {
       mfa.recordSetupFailure(request.challengeToken());
       return ResponseEntity.status(401).body(Map.of("error",ex.getMessage()));
@@ -69,7 +69,7 @@ public class MfaController {
     AppUser user=users.findById(result.userId())
         .filter(candidate -> candidate.isActive() && candidate.getTenantId().equals(result.tenantId())).orElse(null);
     if(user==null) return ResponseEntity.status(401).body(Map.of("error","MFA session is invalid"));
-    return ResponseEntity.ok(issue(user,List.of()));
+    return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(issue(user,List.of()));
   }
 
   @PostMapping("/enrollment/start")
@@ -79,7 +79,7 @@ public class MfaController {
     UUID tenantId=UUID.fromString(jwt.getClaimAsString("tenant_id"));
     AppUser user=users.findById(userId).filter(u -> u.getTenantId().equals(tenantId) && u.isActive()).orElse(null);
     if(user==null || !passwords.matches(request.password(),user.getPasswordHash())) return ResponseEntity.status(401).body(Map.of("error","Current password is incorrect"));
-    return ResponseEntity.ok(mfa.beginEnrollment(userId,tenantId));
+    return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(mfa.beginEnrollment(userId,tenantId));
   }
 
   @PostMapping("/enrollment/confirm")
@@ -90,7 +90,7 @@ public class MfaController {
     try {
       List<String> codes=mfa.confirmEnrollment(userId,tenantId,request.code());
       AppUser user=users.findById(userId).orElseThrow();
-      return ResponseEntity.ok(issue(user,codes));
+      return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(issue(user,codes));
     } catch(IllegalArgumentException ex) {
       mfa.recordEnrollmentFailure(userId,tenantId);
       return ResponseEntity.badRequest().body(Map.of("error",ex.getMessage()));
