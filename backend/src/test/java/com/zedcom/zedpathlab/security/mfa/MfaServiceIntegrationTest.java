@@ -7,7 +7,6 @@ import com.zedcom.zedpathlab.security.AppUserRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,13 +38,6 @@ class MfaServiceIntegrationTest {
     jdbc.update("insert into app_user(id,tenant_id,email,password_hash,full_name,active,mfa_required) values(?,?,?,?,?,true,false)",
         userId,tenantId,"mfa-"+userId+"@example.test",passwords.encode("test-password-not-for-production"),"MFA Test User");
     user=users.findById(userId).orElseThrow();
-  }
-
-  @AfterEach
-  void removeIsolatedTenantUser() {
-    jdbc.update("delete from audit_event where tenant_id=?",tenantId);
-    jdbc.update("delete from app_user where tenant_id=?",tenantId);
-    jdbc.update("delete from lab_tenant where id=?",tenantId);
   }
 
   @Test
