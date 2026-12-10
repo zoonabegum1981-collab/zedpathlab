@@ -144,7 +144,9 @@ public class AccountRecoveryController {
     List<Map<String,Object>> users = jdbc.queryForList(
         "select id,email,email_verified,active from app_user where tenant_id=? and lower(email)=lower(?) for update",
         request.tenantId(), request.email().trim());
-    if (users.isEmpty()) return;
+    // Fail closed if legacy data contains multiple case-insensitive matches.
+    // Never issue a recovery token against an ambiguous tenant/email identity.
+    if (users.size() != 1) return;
     Map<String,Object> user = users.get(0);
     if (!Boolean.TRUE.equals(user.get("active"))) return;
     boolean verified = Boolean.TRUE.equals(user.get("email_verified"));
