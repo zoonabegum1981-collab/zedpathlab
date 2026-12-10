@@ -16,7 +16,7 @@ class DatabaseMigrationSmokeTest {
   void flywayCreatesCoreAndBillingTables() {
     Integer successful = jdbc.queryForObject(
         "select count(*) from flyway_schema_history where success = true", Integer.class);
-    assertThat(successful).isGreaterThanOrEqualTo(10);
+    assertThat(successful).isGreaterThanOrEqualTo(11);
 
     List<String> tables = List.of(
         "lab_tenant", "app_user", "patient", "test_catalogue", "lab_order",
@@ -26,6 +26,12 @@ class DatabaseMigrationSmokeTest {
         "select exists (select 1 from information_schema.columns where table_schema='public' and table_name='app_user' and column_name='token_version')",
         Boolean.class);
     assertThat(tokenVersionExists).isTrue();
+
+
+    Integer immutableAuditTriggers = jdbc.queryForObject(
+        "select count(*) from pg_trigger where tgrelid = 'audit_event'::regclass and not tgisinternal and tgname in ('audit_event_no_update', 'audit_event_no_delete')",
+        Integer.class);
+    assertThat(immutableAuditTriggers).isEqualTo(2);
 
     for (String table : tables) {
       Boolean exists = jdbc.queryForObject(
