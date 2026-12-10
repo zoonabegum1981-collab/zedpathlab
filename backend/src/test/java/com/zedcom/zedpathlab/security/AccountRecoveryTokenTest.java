@@ -25,6 +25,8 @@ import org.mockito.ArgumentCaptor;
 @SpringBootTest(properties = {
     "zedpathlab.security.account-recovery.enabled=true",
     "spring.mail.host=smtp.example.test",
+    "spring.mail.username=test-user",
+    "spring.mail.password=test-password",
     "SMTP_FROM=no-reply@example.test",
     "management.health.mail.enabled=false"
 })
