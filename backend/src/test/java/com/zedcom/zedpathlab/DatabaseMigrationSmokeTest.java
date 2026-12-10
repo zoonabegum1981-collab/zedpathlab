@@ -27,6 +27,10 @@ class DatabaseMigrationSmokeTest {
         "select exists (select 1 from information_schema.columns where table_schema='public' and table_name='app_user' and column_name='token_version')",
         Boolean.class);
     assertThat(tokenVersionExists).isTrue();
+    Boolean mfaColumnsExist = jdbc.queryForObject(
+        "select exists (select 1 from information_schema.columns where table_schema='public' and table_name='user_mfa_credential' and column_name='last_totp_step')",
+        Boolean.class);
+    assertThat(mfaColumnsExist).isTrue();
 
 
     Integer immutableAuditTriggers = jdbc.queryForObject(
