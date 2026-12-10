@@ -51,9 +51,9 @@ public class MfaController {
     if(!enabled) return ResponseEntity.status(404).body(Map.of("error","MFA is not enabled"));
     try {
       MfaService.Challenge challenge=mfa.validateSetupChallenge(request.challengeToken());
+      AppUser user=users.findById(challenge.userId()).filter(u -> u.isActive() && u.getTenantId().equals(challenge.tenantId())).orElseThrow(() -> new IllegalArgumentException("Account is inactive"));
       List<String> recovery=mfa.confirmEnrollment(challenge.userId(),challenge.tenantId(),request.code());
       mfa.consumeSetupChallenge(request.challengeToken());
-      AppUser user=users.findById(challenge.userId()).orElseThrow();
       return ResponseEntity.ok(issue(user,recovery));
     } catch(IllegalArgumentException ex) {
       mfa.recordSetupFailure(request.challengeToken());
@@ -67,7 +67,7 @@ public class MfaController {
     MfaService.Verification result=mfa.verifyLoginChallenge(request.challengeToken(),request.code());
     if(!result.accepted()) return ResponseEntity.status(401).body(Map.of("error","Authenticator or recovery code is invalid, expired, or temporarily locked"));
     AppUser user=users.findById(result.userId())
-        .filter(candidate -> candidate.getTenantId().equals(result.tenantId())).orElse(null);
+        .filter(candidate -> candidate.isActive() && candidate.getTenantId().equals(result.tenantId())).orElse(null);
     if(user==null) return ResponseEntity.status(401).body(Map.of("error","MFA session is invalid"));
     return ResponseEntity.ok(issue(user,List.of()));
   }
