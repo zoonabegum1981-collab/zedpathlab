@@ -33,7 +33,7 @@ public class MfaController {
   public record EnrollStartRequest(@NotBlank String password) {}
   public record EnrollCodeRequest(@NotBlank String code) {}
   public record EnrollmentResponse(String secret,String provisioningUri) {}
-  public record LoginResponse(String accessToken,String tokenType,long expiresIn,String displayName,List<String> recoveryCodes) {}
+  public record LoginResponse(String accessToken,String tokenType,long expiresIn,String displayName,List<String> recoveryCodes,boolean enabled) {}
 
   @PostMapping("/setup/start")
   public ResponseEntity<?> setupStart(@Valid @RequestBody SetupRequest request) {
@@ -89,7 +89,7 @@ public class MfaController {
     UUID tenantId=UUID.fromString(jwt.getClaimAsString("tenant_id"));
     try {
       List<String> codes=mfa.confirmEnrollment(userId,tenantId,request.code());
-      return ResponseEntity.ok(Map.of("enabled",true,"recoveryCodes",codes));
+      AppUser user=users.findById(userId).orElseThrow();\n      return ResponseEntity.ok(issue(user,codes));
     } catch(IllegalArgumentException ex) {
       mfa.recordEnrollmentFailure(userId,tenantId);
       return ResponseEntity.badRequest().body(Map.of("error",ex.getMessage()));
@@ -104,6 +104,6 @@ public class MfaController {
       .subject(user.getId().toString()).claim("tenant_id",user.getTenantId().toString())
       .claim("token_version",user.getTokenVersion()).claim("permissions",permissions).claim("mfa",true).build();
     String token=encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(),claims)).getTokenValue();
-    return new LoginResponse(token,"Bearer",ttl,user.getFullName(),recovery);
+    return new LoginResponse(token,"Bearer",ttl,user.getFullName(),recovery,true);
   }
 }
