@@ -24,9 +24,53 @@ export default function App(){
  {showCreate&&<PatientModal token={session.accessToken} onClose={()=>setShowCreate(false)} onCreated={()=>{setShowCreate(false);void loadPatients();}}/>}</div>;
 }
 function Login({onLogin}:{onLogin:(s:Session)=>void}){
- const [tenantId,setTenantId]=useState('');const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);
- async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{const r=await fetch(API+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tenantId,email,password})});if(!r.ok)throw new Error(r.status===401?'Invalid tenant, email, or password.':'Sign-in failed. Check the API configuration.');onLogin(await r.json());}catch(e){setError(e instanceof Error?e.message:'Unable to connect to the API');}finally{setBusy(false);}}
- return <div className="login-screen"><form className="login-card" onSubmit={submit}><div className="login-brand"><div className="mark">Z</div><div><b>ZedPathLab</b><small>ZEDCOM SOLUTIONS</small></div></div><h1>Sign in to your lab</h1><p>Use your provisioned laboratory account.</p>{error&&<div className="error">{error}</div>}<label>Laboratory tenant ID</label><input required value={tenantId} onChange={e=>setTenantId(e.target.value)} placeholder="Tenant UUID"/><label>Email address</label><input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@laboratory.com"/><label>Password</label><input required type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Your password"/><button disabled={busy}>{busy?'Signing in…':'Sign in securely'}</button><small>Accounts must be provisioned by an administrator. No self-registration is available.</small></form></div>;
+ const [tenantId,setTenantId]=useState('');const [email,setEmail]=useState('');const [password,setPassword]=useState('');
+ const [error,setError]=useState('');const [busy,setBusy]=useState(false);
+ const [stage,setStage]=useState<'login'|'challenge'|'setup'|'recovery'>('login');
+ const [challengeToken,setChallengeToken]=useState('');const [code,setCode]=useState('');
+ const [secret,setSecret]=useState('');const [provisioningUri,setProvisioningUri]=useState('');
+ const [pendingSession,setPendingSession]=useState<Session|null>(null);const [recoveryCodes,setRecoveryCodes]=useState<string[]>([]);
+ async function post(path:string,body:unknown){
+  const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(typeof data.error==='string'?data.error:'Authentication step failed.');
+  return data;
+ }
+ async function submit(e:FormEvent){
+  e.preventDefault();setBusy(true);setError('');
+  try{
+   const data=await post('/api/auth/login',{tenantId,email,password});
+   if(data.mfaRequired||data.mfaSetupRequired){
+    setChallengeToken(data.challengeToken);
+    if(data.mfaSetupRequired){
+     const setup=await post('/api/auth/mfa/setup/start',{challengeToken:data.challengeToken});
+     setSecret(setup.secret);setProvisioningUri(setup.provisioningUri);setStage('setup');
+    }else setStage('challenge');
+   }else onLogin(data);
+  }catch(e){setError(e instanceof Error?e.message:'Unable to connect to the API');}
+  finally{setBusy(false);}
+ }
+ async function verify(e:FormEvent){
+  e.preventDefault();setBusy(true);setError('');
+  try{const data=await post('/api/auth/mfa/challenge',{challengeToken,code});onLogin(data);}
+  catch(e){setError(e instanceof Error?e.message:'Authenticator verification failed');}
+  finally{setBusy(false);}
+ }
+ async function confirmSetup(e:FormEvent){
+  e.preventDefault();setBusy(true);setError('');
+  try{
+   const data=await post('/api/auth/mfa/setup/confirm',{challengeToken,code});
+   setPendingSession(data);setRecoveryCodes(data.recoveryCodes||[]);setStage('recovery');setCode('');
+  }catch(e){setError(e instanceof Error?e.message:'MFA enrollment failed');}
+  finally{setBusy(false);}
+ }
+ return <div className="login-screen"><form className="login-card" onSubmit={stage==='login'?submit:stage==='challenge'?verify:stage==='setup'?confirmSetup:e=>e.preventDefault()}>
+  <div className="login-brand"><div className="mark">Z</div><div><b>ZedPathLab</b><small>ZEDCOM SOLUTIONS</small></div></div>
+  {stage==='login'?<><h1>Sign in to your lab</h1><p>Use your provisioned laboratory account.</p>{error&&<div className="error">{error}</div>}<label>Laboratory tenant ID</label><input required value={tenantId} onChange={e=>setTenantId(e.target.value)} placeholder="Tenant UUID"/><label>Email address</label><input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@laboratory.com"/><label>Password</label><input required type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Your password"/><button disabled={busy}>{busy?'Signing in…':'Sign in securely'}</button><small>Accounts must be provisioned by an administrator. No self-registration is available.</small></>
+  :stage==='challenge'?<><h1>Two-step verification</h1><p>Enter the six-digit code from your authenticator app, or a one-time recovery code.</p>{error&&<div className="error">{error}</div>}<label>Authenticator or recovery code</label><input required autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value)} placeholder="000000"/><button disabled={busy}>{busy?'Verifying…':'Verify and continue'}</button><small>This sign-in challenge expires after five minutes. Failed attempts are rate-limited.</small></>
+  :stage==='setup'?<><h1>Set up two-step verification</h1><p>Scan this provisioning link with an authenticator app, or enter the secret manually.</p>{error&&<div className="error">{error}</div>}<label>Authenticator secret</label><code className="mfa-secret">{secret}</code><label>Provisioning URI</label><a href={provisioningUri}>{provisioningUri}</a><label>Enter the six-digit code</label><input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value)} placeholder="000000"/><button disabled={busy}>{busy?'Verifying enrollment…':'Verify and enable MFA'}</button><small>MFA is enabled only after the authenticator code is verified.</small></>
+  :<><h1>Save your recovery codes</h1><p>These codes are shown once. Store them securely and do not share them.</p><div className="recovery-codes">{recoveryCodes.map(c=><code key={c}>{c}</code>)}</div><button type="button" disabled={!pendingSession} onClick={()=>pendingSession&&onLogin(pendingSession)}>I have saved my codes — continue</button><small>Each recovery code can be used once. You cannot view them again after leaving this screen.</small></>}
+ </form></div>;
 }
 function PatientModal({token,onClose,onCreated}:{token:string;onClose:()=>void;onCreated:()=>void}){
  const [form,setForm]=useState({patientNumber:'',fullName:'',dateOfBirth:'',sexAtBirth:'',phoneE164:'',email:'',smsConsent:false});const [error,setError]=useState('');const [busy,setBusy]=useState(false);
