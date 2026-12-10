@@ -61,10 +61,11 @@ public class AccountRecoveryController {
   public record ResetRequest(@NotBlank String token, @NotBlank @Size(min=12,max=128) String newPassword) {}
   private record TokenOwner(UUID userId, UUID tenantId, String purpose) {}
 
+  @Transactional
   @PostMapping("/verification/request")
   public ResponseEntity<?> requestVerification(@Valid @RequestBody Request request) {
     if (!enabled) return disabled();
-    ensureDeliveryConfigured();
+    try { ensureDeliveryConfigured(); } catch (IllegalStateException ex) { return deliveryUnavailable(); }
     issueIfEligible(request, "VERIFY_EMAIL");
     return accepted();
   }
@@ -84,10 +85,11 @@ public class AccountRecoveryController {
     return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
   }
 
+  @Transactional
   @PostMapping("/password/request")
   public ResponseEntity<?> requestPasswordReset(@Valid @RequestBody Request request) {
     if (!enabled) return disabled();
-    ensureDeliveryConfigured();
+    try { ensureDeliveryConfigured(); } catch (IllegalStateException ex) { return deliveryUnavailable(); }
     issueIfEligible(request, "PASSWORD_RESET");
     return accepted();
   }
@@ -181,6 +183,11 @@ public class AccountRecoveryController {
 
   private ResponseEntity<?> disabled() {
     return ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build();
+  }
+
+  private ResponseEntity<?> deliveryUnavailable() {
+    return ResponseEntity.status(503).cacheControl(CacheControl.noStore())
+        .body(Map.of("error", "Account recovery delivery is temporarily unavailable."));
   }
 
   private ResponseEntity<?> invalidToken() {
