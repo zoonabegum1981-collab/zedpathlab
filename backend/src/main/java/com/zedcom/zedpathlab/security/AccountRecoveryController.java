@@ -158,11 +158,22 @@ public class AccountRecoveryController {
 
   private TokenOwner lockToken(String raw, String purpose) {
     if (raw == null || raw.isBlank()) return null;
-    List<TokenOwner> rows = jdbc.query(
+    String hash = sha256(raw);
+    List<TokenOwner> candidates = jdbc.query(
+        "select user_id,tenant_id,purpose from account_recovery_token where token_hash=? and purpose=? and consumed_at is null and expires_at>now()",
+        (rs,n) -> new TokenOwner(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)),
+        hash, purpose);
+    if (candidates.isEmpty()) return null;
+    TokenOwner candidate = candidates.get(0);
+    List<UUID> activeUsers = jdbc.query(
+        "select id from app_user where id=? and tenant_id=? and active=true for update",
+        (rs,n) -> rs.getObject(1, UUID.class), candidate.userId(), candidate.tenantId());
+    if (activeUsers.isEmpty()) return null;
+    List<TokenOwner> locked = jdbc.query(
         "select user_id,tenant_id,purpose from account_recovery_token where token_hash=? and purpose=? and consumed_at is null and expires_at>now() for update",
         (rs,n) -> new TokenOwner(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)),
-        sha256(raw), purpose);
-    return rows.isEmpty() ? null : rows.get(0);
+        hash, purpose);
+    return locked.isEmpty() ? null : locked.get(0);
   }
 
   private void consume(String raw, TokenOwner owner) {
