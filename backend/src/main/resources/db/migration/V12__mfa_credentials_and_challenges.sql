@@ -35,6 +35,7 @@ CREATE TABLE user_mfa_recovery_code (
   tenant_id UUID NOT NULL REFERENCES lab_tenant(id),
   code_hash VARCHAR(100) NOT NULL,
   used_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT fk_user_mfa_recovery_tenant_user FOREIGN KEY (tenant_id,user_id) REFERENCES app_user(tenant_id,id) ON DELETE CASCADE
 );
 CREATE INDEX idx_mfa_recovery_unused ON user_mfa_recovery_code(tenant_id, user_id) WHERE used_at IS NULL;
