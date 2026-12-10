@@ -22,6 +22,10 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.MailException;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +34,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/auth/recovery")
 public class AccountRecoveryController {
+  private static final Logger log = LoggerFactory.getLogger(AccountRecoveryController.class);
   private static final long VERIFY_TTL_SECONDS = 1800;
   private static final long RESET_TTL_SECONDS = 900;
   private static final SecureRandom RANDOM = new SecureRandom();
@@ -66,7 +71,8 @@ public class AccountRecoveryController {
   public ResponseEntity<?> requestVerification(@Valid @RequestBody Request request) {
     if (!enabled) return disabled();
     try { ensureDeliveryConfigured(); } catch (IllegalStateException ex) { return deliveryUnavailable(); }
-    issueIfEligible(request, "VERIFY_EMAIL");
+    try { issueIfEligible(request, "VERIFY_EMAIL"); }
+    catch (MailException ex) { log.warn("Account verification email delivery failed"); TransactionAspectSupport.currentTransactionStatus().setRollbackOnly(); }
     return accepted();
   }
 
@@ -90,7 +96,8 @@ public class AccountRecoveryController {
   public ResponseEntity<?> requestPasswordReset(@Valid @RequestBody Request request) {
     if (!enabled) return disabled();
     try { ensureDeliveryConfigured(); } catch (IllegalStateException ex) { return deliveryUnavailable(); }
-    issueIfEligible(request, "PASSWORD_RESET");
+    try { issueIfEligible(request, "PASSWORD_RESET"); }
+    catch (MailException ex) { log.warn("Password reset email delivery failed"); TransactionAspectSupport.currentTransactionStatus().setRollbackOnly(); }
     return accepted();
   }
 
@@ -98,6 +105,7 @@ public class AccountRecoveryController {
   @Transactional
   public ResponseEntity<?> resetPassword(@Valid @RequestBody ResetRequest request) {
     if (!enabled) return disabled();
+    if (request.newPassword().getBytes(StandardCharsets.UTF_8).length > 72) return invalidPassword();
     TokenOwner owner = lockToken(request.token(), "PASSWORD_RESET");
     if (owner == null) return invalidToken();
     Integer verified = jdbc.queryForObject(
@@ -200,6 +208,11 @@ public class AccountRecoveryController {
   private ResponseEntity<?> deliveryUnavailable() {
     return ResponseEntity.status(503).cacheControl(CacheControl.noStore())
         .body(Map.of("error", "Account recovery delivery is temporarily unavailable."));
+  }
+
+  private ResponseEntity<?> invalidPassword() {
+    return ResponseEntity.badRequest().cacheControl(CacheControl.noStore())
+        .body(Map.of("error", "Choose a password of 12 or more characters and no more than 72 UTF-8 bytes."));
   }
 
   private ResponseEntity<?> invalidToken() {
