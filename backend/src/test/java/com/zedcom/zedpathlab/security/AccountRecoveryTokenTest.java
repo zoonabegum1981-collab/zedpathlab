@@ -128,9 +128,13 @@ class AccountRecoveryTokenTest {
     org.mockito.Mockito.verifyNoInteractions(mailSender);
   }
 
-  private static String tokenHash(String token) throws Exception {
-    return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-        .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+  private static String tokenHash(String token) {
+    try {
+      return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+          .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    } catch (java.security.NoSuchAlgorithmException impossible) {
+      throw new IllegalStateException("SHA-256 is unavailable", impossible);
+    }
   }
 
   private String deliveredToken() {
