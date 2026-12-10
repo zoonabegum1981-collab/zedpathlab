@@ -1,4 +1,4 @@
-name: Build verification
+name: Build verification # validates security branch changes
 on:
   push:
     branches: [main, security/audit-immutability-logout-event, security/mfa-foundation]
