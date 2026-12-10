@@ -56,7 +56,7 @@ public class AuthController {
       boolean enrolled = mfa.isEnabled(user.getId(), user.getTenantId());
       String purpose = enrolled ? "LOGIN" : "SETUP";
       String challenge = mfa.createChallenge(user, purpose);
-      return ResponseEntity.ok(Map.of("mfaRequired", enrolled, "mfaSetupRequired", !enrolled,
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("mfaRequired", enrolled, "mfaSetupRequired", !enrolled,
           "challengeToken", challenge, "expiresIn", 300L));
     }
 
@@ -73,7 +73,7 @@ public class AuthController {
         .claim("permissions", permissions).build();
     JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
     String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-    return ResponseEntity.ok(new LoginResponse(token, "Bearer", ttl, user.getFullName()));
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new LoginResponse(token, "Bearer", ttl, user.getFullName()));
   }
 
   @Transactional
