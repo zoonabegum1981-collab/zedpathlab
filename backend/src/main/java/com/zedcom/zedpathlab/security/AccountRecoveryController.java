@@ -45,7 +45,7 @@ public class AccountRecoveryController {
   public AccountRecoveryController(JdbcTemplate jdbc, PasswordEncoder passwords, AuditService audit,
       ObjectProvider<JavaMailSender> mailSenders,
       @Value("${spring.mail.host:}") String mailHost,
-      @Value("${spring.mail.username:}") String mailFrom,
+      @Value("${SMTP_FROM:${spring.mail.username:}}") String mailFrom,
       @Value("${zedpathlab.security.account-recovery.enabled:false}") boolean enabled) {
     this.jdbc = jdbc;
     this.passwords = passwords;
@@ -119,7 +119,7 @@ public class AccountRecoveryController {
 
   private void issueIfEligible(Request request, String purpose) {
     List<Map<String,Object>> users = jdbc.queryForList(
-        "select id,email,email_verified,active from app_user where tenant_id=? and lower(email)=lower(?)",
+        "select id,email,email_verified,active from app_user where tenant_id=? and lower(email)=lower(?) for update",
         request.tenantId(), request.email().trim());
     if (users.isEmpty()) return;
     Map<String,Object> user = users.get(0);
@@ -137,6 +137,7 @@ public class AccountRecoveryController {
     RANDOM.nextBytes(bytes);
     String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     long ttl = purpose.equals("VERIFY_EMAIL") ? VERIFY_TTL_SECONDS : RESET_TTL_SECONDS;
+    jdbc.update("update account_recovery_token set consumed_at=now() where tenant_id=? and user_id=? and purpose=? and consumed_at is null", request.tenantId(), userId, purpose);
     jdbc.update(
         "insert into account_recovery_token(token_hash,tenant_id,user_id,purpose,expires_at) values(?,?,?,?,?)",
         sha256(raw), request.tenantId(), userId, purpose, Timestamp.from(Instant.now().plusSeconds(ttl)));
