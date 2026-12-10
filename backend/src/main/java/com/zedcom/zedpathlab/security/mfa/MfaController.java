@@ -91,6 +91,7 @@ public class MfaController {
       List<String> codes=mfa.confirmEnrollment(userId,tenantId,request.code());
       return ResponseEntity.ok(Map.of("enabled",true,"recoveryCodes",codes));
     } catch(IllegalArgumentException ex) {
+      mfa.recordEnrollmentFailure(userId,tenantId);
       return ResponseEntity.badRequest().body(Map.of("error",ex.getMessage()));
     }
   }
