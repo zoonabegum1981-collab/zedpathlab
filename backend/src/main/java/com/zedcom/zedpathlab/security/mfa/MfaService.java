@@ -71,12 +71,12 @@ public class MfaService {
   public List<String> confirmEnrollment(UUID userId, UUID tenantId, String code) {
     String encrypted=jdbc.query("select pending_secret_ciphertext from user_mfa_credential where user_id=? and tenant_id=? for update",
       rs -> rs.next()?rs.getString(1):null,userId,tenantId);
-    if(encrypted==null || !totp.verify(cipher().decrypt(encrypted),code,Instant.now())) {
-      audit.record(tenantId,userId,"AUTH_MFA_ENROLLMENT_FAILED","APP_USER",userId);
+    long acceptedStep=encrypted==null?-1:totp.matchingStep(cipher().decrypt(encrypted),code,Instant.now());
+    if(acceptedStep<0) {
       throw new IllegalArgumentException("Authenticator code is invalid or enrollment has expired");
     }
-    jdbc.update("update user_mfa_credential set secret_ciphertext=pending_secret_ciphertext,pending_secret_ciphertext=null,enabled_at=now(),failed_attempts=0,locked_until=null,updated_at=now() where user_id=? and tenant_id=?",
-      userId,tenantId);
+    jdbc.update("update user_mfa_credential set secret_ciphertext=pending_secret_ciphertext,pending_secret_ciphertext=null,enabled_at=now(),last_totp_step=?,failed_attempts=0,locked_until=null,updated_at=now() where user_id=? and tenant_id=?",
+      acceptedStep,userId,tenantId);
     jdbc.update("update app_user set mfa_required=true where id=? and tenant_id=?",userId,tenantId);
     jdbc.update("delete from user_mfa_recovery_code where user_id=? and tenant_id=?",userId,tenantId);
     List<String> codes=new ArrayList<>();
@@ -98,10 +98,14 @@ public class MfaService {
     if(challenge==null) return new Verification(false,false,null,null);
     if(isLocked(challenge)) return new Verification(false,false,null,null);
     boolean recovery=verifyCode(challenge,code);
-    if(!recovery && !verifyTotp(challenge,code)) {
-      recordFailure(challenge);
-      audit.record(challenge.tenantId(),challenge.userId(),"AUTH_MFA_CHALLENGE_FAILED","APP_USER",challenge.userId());
-      return new Verification(false,false,null,null);
+    if(!recovery) {
+      long step=matchingTotpStep(challenge,code);
+      if(step<0 || jdbc.update("update user_mfa_credential set last_totp_step=?,updated_at=now() where user_id=? and tenant_id=? and (last_totp_step is null or last_totp_step < ?)",
+          step,challenge.userId(),challenge.tenantId(),step)!=1) {
+        recordFailure(challenge);
+        audit.record(challenge.tenantId(),challenge.userId(),"AUTH_MFA_CHALLENGE_FAILED","APP_USER",challenge.userId());
+        return new Verification(false,false,null,null);
+      }
     }
     consumeChallenge(rawToken);
     resetFailures(challenge);
@@ -144,10 +148,10 @@ public class MfaService {
     return !rows.isEmpty() && rows.get(0)!=null && rows.get(0).isAfter(Instant.now());
   }
 
-  private boolean verifyTotp(Challenge c,String code) {
+  private long matchingTotpStep(Challenge c,String code) {
     String encrypted=jdbc.query("select secret_ciphertext from user_mfa_credential where user_id=? and tenant_id=? and enabled_at is not null",
       rs->rs.next()?rs.getString(1):null,c.userId(),c.tenantId());
-    return encrypted!=null && totp.verify(cipher().decrypt(encrypted),code,Instant.now());
+    return encrypted==null?-1:totp.matchingStep(cipher().decrypt(encrypted),code,Instant.now());
   }
 
   private boolean verifyCode(Challenge c,String code) {
