@@ -1,7 +1,7 @@
 name: Build verification
 on:
   push:
-    branches: [main]
+    branches: [main, security/mfa-foundation]
   pull_request:
     branches: [main]
 concurrency:
