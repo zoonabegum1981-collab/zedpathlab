@@ -11,6 +11,14 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
 server:
   port: ${PORT:8080}
   error:
@@ -19,6 +27,8 @@ zedpathlab:
   security:
     mfa:
       enabled: ${ZEDPATHLAB_MFA_ENABLED:false}
+    account-recovery:
+      enabled: ${ZEDPATHLAB_ACCOUNT_RECOVERY_ENABLED:false}
   sms:
     provider: ${ZEDPATHLAB_SMS_PROVIDER:disabled}
 management:
