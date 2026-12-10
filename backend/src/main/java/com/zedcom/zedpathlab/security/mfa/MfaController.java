@@ -89,7 +89,8 @@ public class MfaController {
     UUID tenantId=UUID.fromString(jwt.getClaimAsString("tenant_id"));
     try {
       List<String> codes=mfa.confirmEnrollment(userId,tenantId,request.code());
-      AppUser user=users.findById(userId).orElseThrow();\n      return ResponseEntity.ok(issue(user,codes));
+      AppUser user=users.findById(userId).orElseThrow();
+      return ResponseEntity.ok(issue(user,codes));
     } catch(IllegalArgumentException ex) {
       mfa.recordEnrollmentFailure(userId,tenantId);
       return ResponseEntity.badRequest().body(Map.of("error",ex.getMessage()));
