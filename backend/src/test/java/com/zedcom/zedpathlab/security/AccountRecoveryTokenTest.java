@@ -88,6 +88,49 @@ class AccountRecoveryTokenTest {
     verify(mailSender).send(any(SimpleMailMessage.class));
   }
 
+  @Test
+  void expiredVerificationTokenCannotBeUsed() {
+    recovery.requestVerification(new Request(tenantId, email));
+    String token = deliveredToken();
+    jdbc.update("update account_recovery_token set expires_at=now()-interval '1 second' where token_hash=?",
+        tokenHash(token));
+    ResponseEntity<?> expired = recovery.confirmVerification(new VerifyRequest(token));
+    assertThat(expired.getStatusCode().value()).isEqualTo(400);
+    assertThat(jdbc.queryForObject(
+        "select email_verified from app_user where id=? and tenant_id=?", Boolean.class, userId, tenantId))
+        .isFalse();
+  }
+
+  @Test
+  void requestThrottleIsPerAccountAndPurpose() {
+    ResponseEntity<?> first = recovery.requestVerification(new Request(tenantId, email));
+    ResponseEntity<?> second = recovery.requestVerification(new Request(tenantId, email));
+    assertThat(first.getStatusCode().value()).isEqualTo(202);
+    assertThat(second.getStatusCode().value()).isEqualTo(202);
+    verify(mailSender, org.mockito.Mockito.times(1)).send(any(SimpleMailMessage.class));
+    assertThat(jdbc.queryForObject(
+        "select count(*) from account_recovery_token where tenant_id=? and user_id=? and purpose='VERIFY_EMAIL'",
+        Integer.class, tenantId, userId)).isEqualTo(1);
+  }
+
+  @Test
+  void anotherTenantCannotRequestTokenForThisTenantAccount() {
+    UUID otherTenant = UUID.randomUUID();
+    jdbc.update("insert into lab_tenant(id,legal_name,display_name) values(?,?,?)",
+        otherTenant, "Other tenant", "Other tenant");
+    ResponseEntity<?> response = recovery.requestVerification(new Request(otherTenant, email));
+    assertThat(response.getStatusCode().value()).isEqualTo(202);
+    assertThat(jdbc.queryForObject(
+        "select count(*) from account_recovery_token where tenant_id=? and purpose='VERIFY_EMAIL'",
+        Integer.class, otherTenant)).isZero();
+    org.mockito.Mockito.verifyNoInteractions(mailSender);
+  }
+
+  private static String tokenHash(String token) throws Exception {
+    return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+        .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+  }
+
   private String deliveredToken() {
     ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
     verify(mailSender).send(captor.capture());
