@@ -119,7 +119,7 @@ public class MfaService {
       update user_mfa_credential set failed_attempts=failed_attempts+1,
         locked_until=case when failed_attempts+1>=5 then now()+interval '15 minutes' else locked_until end,
         updated_at=now()
-      where user_id=? and tenant_id=?
+      where user_id=? and tenant_id=? and (locked_until is null or locked_until<=now())
       """,userId,tenantId);
     audit.record(tenantId,userId,"AUTH_MFA_ENROLLMENT_FAILED","APP_USER",userId);
   }
@@ -140,7 +140,7 @@ public class MfaService {
   @Transactional
   public void recordSetupFailure(String rawToken) {
     Challenge challenge=lockChallenge(rawToken,"SETUP");
-    if(challenge!=null) {
+    if(challenge!=null && !isLocked(challenge)) {
       recordFailure(challenge);
       audit.record(challenge.tenantId(),challenge.userId(),"AUTH_MFA_ENROLLMENT_FAILED","APP_USER",challenge.userId());
     }
