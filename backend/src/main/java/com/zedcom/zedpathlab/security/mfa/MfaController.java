@@ -20,6 +20,7 @@ public class MfaController {
   private final AppUserRepository users;
   private final JwtEncoder encoder;
   private final boolean enabled;
+  private final org.springframework.security.crypto.password.PasswordEncoder passwords;
 
   public MfaController(MfaService mfa,AppUserRepository users,JwtEncoder encoder,
       @Value("${zedpathlab.security.mfa.enabled:false}") boolean enabled) {
@@ -28,7 +29,7 @@ public class MfaController {
 
   public record SetupRequest(@NotBlank String challengeToken) {}
   public record CodeRequest(@NotBlank String challengeToken,@NotBlank String code) {}
-  public record EnrollCodeRequest(@NotBlank String code) {}
+  public record EnrollStartRequest(@NotBlank String password) {}\n  public record EnrollCodeRequest(@NotBlank String code) {}
   public record EnrollmentResponse(String secret,String provisioningUri) {}
   public record LoginResponse(String accessToken,String tokenType,long expiresIn,String displayName,List<String> recoveryCodes) {}
 
@@ -70,7 +71,7 @@ public class MfaController {
   }
 
   @PostMapping("/enrollment/start")
-  public ResponseEntity<?> enrollmentStart(@AuthenticationPrincipal Jwt jwt) {
+  public ResponseEntity<?> enrollmentStart(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody EnrollStartRequest request) {
     if(!enabled) return ResponseEntity.status(404).body(Map.of("error","MFA is not enabled"));
     UUID userId=UUID.fromString(jwt.getSubject());
     UUID tenantId=UUID.fromString(jwt.getClaimAsString("tenant_id"));
