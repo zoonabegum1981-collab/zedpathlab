@@ -17,23 +17,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 @SpringBootTest(properties = {
     "zedpathlab.security.mfa.enabled=true",
     "MFA_ENCRYPTION_KEY_B64=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-  @Test
-  void locksAccountAfterFiveInvalidChallengeAttempts() {
-    MfaService.Enrollment enrollment=mfa.beginEnrollment(userId,tenantId);
-    String enrollmentCode=totp.codeAt(enrollment.secret(),Instant.now().getEpochSecond(),6);
-    mfa.confirmEnrollment(userId,tenantId,enrollmentCode);
-
-    String challenge=mfa.createChallenge(user,"LOGIN");
-    for(int i=0;i<5;i++) {
-      assertThat(mfa.verifyLoginChallenge(challenge,"not-a-code").accepted()).isFalse();
-    }
-
-    String nextChallenge=mfa.createChallenge(user,"LOGIN");
-    long nextStep=(Instant.now().getEpochSecond()/30)+1;
-    String validCode=totp.codeAt(enrollment.secret(),nextStep*30,6);
-    assertThat(mfa.verifyLoginChallenge(nextChallenge,validCode).accepted()).isFalse();
-  }
-
 })
 class MfaServiceIntegrationTest {
   @Autowired JdbcTemplate jdbc;
@@ -85,5 +68,22 @@ class MfaServiceIntegrationTest {
     assertThat(mfa.verifyLoginChallenge(recoveryChallenge,recoveryCodes.get(0)).accepted()).isTrue();
     String replayChallenge=mfa.createChallenge(user,"LOGIN");
     assertThat(mfa.verifyLoginChallenge(replayChallenge,recoveryCodes.get(0)).accepted()).isFalse();
+  }
+
+  @Test
+  void locksAccountAfterFiveInvalidChallengeAttempts() {
+    MfaService.Enrollment enrollment=mfa.beginEnrollment(userId,tenantId);
+    String enrollmentCode=totp.codeAt(enrollment.secret(),Instant.now().getEpochSecond(),6);
+    mfa.confirmEnrollment(userId,tenantId,enrollmentCode);
+
+    String challenge=mfa.createChallenge(user,"LOGIN");
+    for(int i=0;i<5;i++) {
+      assertThat(mfa.verifyLoginChallenge(challenge,"not-a-code").accepted()).isFalse();
+    }
+
+    String nextChallenge=mfa.createChallenge(user,"LOGIN");
+    long nextStep=(Instant.now().getEpochSecond()/30)+1;
+    String validCode=totp.codeAt(enrollment.secret(),nextStep*30,6);
+    assertThat(mfa.verifyLoginChallenge(nextChallenge,validCode).accepted()).isFalse();
   }
 }
