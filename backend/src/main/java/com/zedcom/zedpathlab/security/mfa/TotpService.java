@@ -36,15 +36,21 @@ public class TotpService {
   }
 
   public boolean verify(String secret, String submittedCode, Instant now) {
-    if (submittedCode == null || !submittedCode.matches("[0-9]{6}") || now == null) return false;
+    return matchingStep(secret, submittedCode, now) >= 0;
+  }
+
+  /** Returns the matched moving factor so callers can atomically reject TOTP replay. */
+  public long matchingStep(String secret, String submittedCode, Instant now) {
+    if (submittedCode == null || !submittedCode.matches("[0-9]{6}") || now == null) return -1;
     byte[] submitted = submittedCode.getBytes(StandardCharsets.US_ASCII);
     long counter = Math.floorDiv(now.getEpochSecond(), STEP_SECONDS);
     for (long offset = -1; offset <= 1; offset++) {
-      if (counter + offset < 0) continue;
-      byte[] expected = codeBytes(secret, counter + offset, 6);
-      if (MessageDigest.isEqual(expected, submitted)) return true;
+      long candidate = counter + offset;
+      if (candidate < 0) continue;
+      byte[] expected = codeBytes(secret, candidate, 6);
+      if (MessageDigest.isEqual(expected, submitted)) return candidate;
     }
-    return false;
+    return -1;
   }
 
   /** Exposed for deterministic RFC 6238 conformance tests; production verification uses six digits. */
