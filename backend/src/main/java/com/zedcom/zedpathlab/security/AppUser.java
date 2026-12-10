@@ -9,8 +9,9 @@ public class AppUser {
  @Column(name="password_hash",nullable=false) private String passwordHash;
  @Column(name="full_name",nullable=false) private String fullName;
  @Column(nullable=false) private boolean active;
+ @Column(name="token_version",nullable=false) private int tokenVersion;
  @ManyToMany(fetch=FetchType.EAGER)
  @JoinTable(name="user_role",joinColumns=@JoinColumn(name="user_id"),inverseJoinColumns=@JoinColumn(name="role_id"))
  private Set<AppRole> roles=new HashSet<>();
- public UUID getId(){return id;} public UUID getTenantId(){return tenantId;} public String getEmail(){return email;} public String getPasswordHash(){return passwordHash;} public String getFullName(){return fullName;} public boolean isActive(){return active;} public Set<AppRole> getRoles(){return roles;}
+ public UUID getId(){return id;} public UUID getTenantId(){return tenantId;} public String getEmail(){return email;} public String getPasswordHash(){return passwordHash;} public String getFullName(){return fullName;} public boolean isActive(){return active;} public int getTokenVersion(){return tokenVersion;} public Set<AppRole> getRoles(){return roles;}
 }
