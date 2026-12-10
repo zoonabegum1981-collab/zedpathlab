@@ -6,6 +6,7 @@ import com.zedcom.zedpathlab.security.AppUserRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.ObjectProvider;
@@ -51,7 +52,7 @@ public class MfaService {
     byte[] bytes=new byte[32]; random.nextBytes(bytes);
     String raw=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     jdbc.update("insert into mfa_auth_challenge(token_hash,user_id,tenant_id,purpose,expires_at) values(?,?,?,?,?)",
-      sha256(raw),user.getId(),user.getTenantId(),purpose,Instant.now().plusSeconds(300));
+      sha256(raw),user.getId(),user.getTenantId(),purpose,Timestamp.from(Instant.now().plusSeconds(300)));
     audit.record(user.getTenantId(),user.getId(),purpose.equals("SETUP")?"AUTH_MFA_SETUP_CHALLENGE_ISSUED":"AUTH_MFA_LOGIN_CHALLENGE_ISSUED","APP_USER",user.getId());
     return raw;
   }
