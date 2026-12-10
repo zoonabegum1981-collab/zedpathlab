@@ -38,6 +38,13 @@ public class MfaService {
     return value;
   }
 
+  public boolean isEnabled(UUID userId, UUID tenantId) {
+    Integer count=jdbc.queryForObject(
+      "select count(*) from user_mfa_credential where user_id=? and tenant_id=? and enabled_at is not null and secret_ciphertext is not null",
+      Integer.class,userId,tenantId);
+    return count!=null && count>0;
+  }
+
   @Transactional
   public String createChallenge(AppUser user, String purpose) {
     if(!List.of("LOGIN","SETUP").contains(purpose)) throw new IllegalArgumentException("Invalid MFA challenge purpose");
