@@ -96,7 +96,7 @@ public class MfaService {
   public Verification verifyLoginChallenge(String rawToken, String code) {
     Challenge challenge=lockChallenge(rawToken,"LOGIN");
     if(challenge==null) return new Verification(false,false,null,null);
-    if(isLocked(challenge)) return new Verification(false,false);
+    if(isLocked(challenge)) return new Verification(false,false,null,null);
     boolean recovery=verifyCode(challenge,code);
     if(!recovery && !verifyTotp(challenge,code)) {
       recordFailure(challenge);
@@ -114,6 +114,12 @@ public class MfaService {
     Challenge challenge=lockChallenge(rawToken,"SETUP");
     if(challenge==null || isLocked(challenge)) throw new IllegalArgumentException("Setup session is invalid or expired");
     return challenge;
+  }
+
+  @Transactional
+  public void recordSetupFailure(String rawToken) {
+    Challenge challenge=lockChallenge(rawToken,"SETUP");
+    if(challenge!=null) recordFailure(challenge);
   }
 
   @Transactional
