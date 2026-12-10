@@ -1,6 +1,6 @@
 package com.zedcom.zedpathlab.security;
 import jakarta.validation.Valid;import jakarta.validation.constraints.*;import java.time.Instant;import java.util.*;import java.util.stream.Collectors;
-import org.springframework.http.*;import org.springframework.security.crypto.password.PasswordEncoder;import org.springframework.security.oauth2.jose.jws.MacAlgorithm;import org.springframework.security.oauth2.jwt.*;import org.springframework.web.bind.annotation.*;
+import org.springframework.http.*;import org.springframework.security.core.annotation.AuthenticationPrincipal;import org.springframework.security.crypto.password.PasswordEncoder;import org.springframework.security.oauth2.jose.jws.MacAlgorithm;import org.springframework.security.oauth2.jwt.*;import org.springframework.web.bind.annotation.*;
 @RestController @RequestMapping("/api/auth")
 public class AuthController {
  private final AppUserRepository users;private final PasswordEncoder passwords;private final JwtEncoder encoder;
@@ -10,10 +10,17 @@ public class AuthController {
  @PostMapping("/login") public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request){
   Optional<AppUser> found=users.findByTenantIdAndEmailIgnoreCase(request.tenantId(),request.email());
   if(found.isEmpty()||!found.get().isActive()||!passwords.matches(request.password(),found.get().getPasswordHash()))return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error","Invalid credentials"));
-  AppUser user=found.get();Instant now=Instant.now();long ttl=900;
+  AppUser user=found.get();
+  if(user.getRoles().stream().anyMatch(role->!user.getTenantId().equals(role.getTenantId())))return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error","Invalid credentials"));
+  Instant now=Instant.now();long ttl=900;
   List<String> permissions=user.getRoles().stream().flatMap(role->role.getPermissions().stream()).map(AppPermission::getCode).distinct().sorted().collect(Collectors.toList());
-  JwtClaimsSet claims=JwtClaimsSet.builder().issuer("zedpathlab").issuedAt(now).expiresAt(now.plusSeconds(ttl)).subject(user.getId().toString()).claim("tenant_id",user.getTenantId().toString()).claim("permissions",permissions).build();
+  JwtClaimsSet claims=JwtClaimsSet.builder().issuer("zedpathlab").issuedAt(now).expiresAt(now.plusSeconds(ttl)).subject(user.getId().toString()).claim("tenant_id",user.getTenantId().toString()).claim("token_version",user.getTokenVersion()).claim("permissions",permissions).build();
   JwsHeader header=JwsHeader.with(MacAlgorithm.HS256).build();String token=encoder.encode(JwtEncoderParameters.from(header,claims)).getTokenValue();
   return ResponseEntity.ok(new LoginResponse(token,"Bearer",ttl,user.getFullName()));
+ }
+ @PostMapping("/logout-all") public ResponseEntity<Void> logoutAll(@AuthenticationPrincipal Jwt jwt){
+  UUID userId=UUID.fromString(jwt.getSubject());UUID tenantId=UUID.fromString(jwt.getClaimAsString("tenant_id"));
+  users.incrementTokenVersion(userId,tenantId);
+  return ResponseEntity.noContent().build();
  }
 }
