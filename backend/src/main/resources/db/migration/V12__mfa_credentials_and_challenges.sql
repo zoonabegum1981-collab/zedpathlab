@@ -8,6 +8,7 @@ CREATE TABLE user_mfa_credential (
   secret_ciphertext TEXT,
   enabled_at TIMESTAMPTZ,
   failed_attempts INTEGER NOT NULL DEFAULT 0 CHECK (failed_attempts >= 0),
+  last_totp_step BIGINT,
   locked_until TIMESTAMPTZ,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT uq_user_mfa_credential_tenant UNIQUE (tenant_id, user_id),
