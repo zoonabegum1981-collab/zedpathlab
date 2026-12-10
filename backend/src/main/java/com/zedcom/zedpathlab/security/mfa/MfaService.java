@@ -26,7 +26,7 @@ public class MfaService {
 
   public record Enrollment(String secret, String provisioningUri) {}
   public record Challenge(UUID userId, UUID tenantId, String purpose) {}
-  public record Verification(boolean accepted, boolean recoveryCodeUsed) {}
+  public record Verification(boolean accepted, boolean recoveryCodeUsed, UUID userId, UUID tenantId) {}
 
   public MfaService(JdbcTemplate jdbc, TotpService totp, ObjectProvider<MfaSecretCipher> cipherProvider,
       PasswordEncoder passwords, AppUserRepository users, AuditService audit) {
@@ -95,7 +95,7 @@ public class MfaService {
   @Transactional
   public Verification verifyLoginChallenge(String rawToken, String code) {
     Challenge challenge=lockChallenge(rawToken,"LOGIN");
-    if(challenge==null) return new Verification(false,false);
+    if(challenge==null) return new Verification(false,false,null,null);
     if(isLocked(challenge)) return new Verification(false,false);
     boolean recovery=verifyCode(challenge,code);
     if(!recovery && !verifyTotp(challenge,code)) {
@@ -106,7 +106,7 @@ public class MfaService {
     consumeChallenge(rawToken);
     resetFailures(challenge);
     audit.record(challenge.tenantId(),challenge.userId(),recovery?"AUTH_MFA_RECOVERY_CODE_USED":"AUTH_MFA_CHALLENGE_SUCCEEDED","APP_USER",challenge.userId());
-    return new Verification(true,recovery);
+    return new Verification(true,recovery,challenge.userId(),challenge.tenantId());
   }
 
   @Transactional
