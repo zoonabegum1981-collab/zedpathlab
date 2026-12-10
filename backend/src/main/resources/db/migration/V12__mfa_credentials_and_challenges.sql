@@ -1,4 +1,5 @@
 -- MFA credential, challenge and one-time recovery-code storage.
+ALTER TABLE app_user ADD CONSTRAINT uq_app_user_tenant_identity UNIQUE (tenant_id, id);
 -- TOTP secrets are encrypted by the application before insertion; recovery codes are one-way hashed.
 CREATE TABLE user_mfa_credential (
   user_id UUID PRIMARY KEY REFERENCES app_user(id) ON DELETE CASCADE,
@@ -10,6 +11,7 @@ CREATE TABLE user_mfa_credential (
   locked_until TIMESTAMPTZ,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT uq_user_mfa_credential_tenant UNIQUE (tenant_id, user_id),
+  CONSTRAINT fk_user_mfa_credential_tenant_user FOREIGN KEY (tenant_id,user_id) REFERENCES app_user(tenant_id,id) ON DELETE CASCADE,
   CONSTRAINT ck_mfa_enabled_has_secret CHECK (enabled_at IS NULL OR secret_ciphertext IS NOT NULL)
 );
 CREATE TABLE mfa_auth_challenge (
@@ -22,7 +24,8 @@ CREATE TABLE mfa_auth_challenge (
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   consumed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT uq_mfa_challenge_tenant UNIQUE (tenant_id, user_id, id)
+  CONSTRAINT uq_mfa_challenge_tenant UNIQUE (tenant_id, user_id, id),
+  CONSTRAINT fk_mfa_challenge_tenant_user FOREIGN KEY (tenant_id,user_id) REFERENCES app_user(tenant_id,id) ON DELETE CASCADE
 );
 CREATE INDEX idx_mfa_challenge_expiry ON mfa_auth_challenge(expires_at) WHERE consumed_at IS NULL;
 CREATE TABLE user_mfa_recovery_code (
