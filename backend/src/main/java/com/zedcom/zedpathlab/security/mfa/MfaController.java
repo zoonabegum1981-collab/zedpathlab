@@ -62,10 +62,8 @@ public class MfaController {
     if(!enabled) return ResponseEntity.status(404).body(Map.of("error","MFA is not enabled"));
     MfaService.Verification result=mfa.verifyLoginChallenge(request.challengeToken(),request.code());
     if(!result.accepted()) return ResponseEntity.status(401).body(Map.of("error","Authenticator or recovery code is invalid, expired, or temporarily locked"));
-    MfaService.Challenge challenge;
-    // The challenge has been consumed; resolve the account through the tenant-scoped token record is intentionally not possible.
-    // MfaService returns identity in a separate validated lookup to avoid trusting client-supplied user identifiers.
-    AppUser user=mfa.userForConsumedChallenge(request.challengeToken()).orElse(null);
+    AppUser user=users.findByTenantIdAndEmailIgnoreCase(result.tenantId(),
+        users.findById(result.userId()).orElseThrow().getEmail()).orElse(null);
     if(user==null) return ResponseEntity.status(401).body(Map.of("error","MFA session is invalid"));
     return ResponseEntity.ok(issue(user,List.of()));
   }
