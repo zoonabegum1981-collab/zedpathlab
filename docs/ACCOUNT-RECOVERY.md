@@ -20,7 +20,7 @@
 - `POST /api/auth/recovery/password/request` — `{tenantId,email}`
 - `POST /api/auth/recovery/password/reset` — `{token,newPassword}`
 
-Request endpoints always return the same accepted message whether or not an account is eligible. Tokens are not included in API responses. Confirmation endpoints return a generic invalid/expired/already-used response.
+Request endpoints always return the same accepted message whether or not an account is eligible. Tokens are not included in API responses. If legacy data contains multiple case-insensitive matches for a tenant/email pair, issuance fails closed rather than selecting an ambiguous account. Confirmation endpoints return a generic invalid/expired/already-used response.
 
 ## Configuration and activation
 
