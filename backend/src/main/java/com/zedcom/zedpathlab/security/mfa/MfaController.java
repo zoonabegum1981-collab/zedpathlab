@@ -23,13 +23,15 @@ public class MfaController {
   private final org.springframework.security.crypto.password.PasswordEncoder passwords;
 
   public MfaController(MfaService mfa,AppUserRepository users,JwtEncoder encoder,
+      org.springframework.security.crypto.password.PasswordEncoder passwords,
       @Value("${zedpathlab.security.mfa.enabled:false}") boolean enabled) {
-    this.mfa=mfa;this.users=users;this.encoder=encoder;this.enabled=enabled;
+    this.mfa=mfa;this.users=users;this.encoder=encoder;this.passwords=passwords;this.enabled=enabled;
   }
 
   public record SetupRequest(@NotBlank String challengeToken) {}
   public record CodeRequest(@NotBlank String challengeToken,@NotBlank String code) {}
-  public record EnrollStartRequest(@NotBlank String password) {}\n  public record EnrollCodeRequest(@NotBlank String code) {}
+  public record EnrollStartRequest(@NotBlank String password) {}
+  public record EnrollCodeRequest(@NotBlank String code) {}
   public record EnrollmentResponse(String secret,String provisioningUri) {}
   public record LoginResponse(String accessToken,String tokenType,long expiresIn,String displayName,List<String> recoveryCodes) {}
 
@@ -75,6 +77,8 @@ public class MfaController {
     if(!enabled) return ResponseEntity.status(404).body(Map.of("error","MFA is not enabled"));
     UUID userId=UUID.fromString(jwt.getSubject());
     UUID tenantId=UUID.fromString(jwt.getClaimAsString("tenant_id"));
+    AppUser user=users.findById(userId).filter(u -> u.getTenantId().equals(tenantId) && u.isActive()).orElse(null);
+    if(user==null || !passwords.matches(request.password(),user.getPasswordHash())) return ResponseEntity.status(401).body(Map.of("error","Current password is incorrect"));
     return ResponseEntity.ok(mfa.beginEnrollment(userId,tenantId));
   }
 
