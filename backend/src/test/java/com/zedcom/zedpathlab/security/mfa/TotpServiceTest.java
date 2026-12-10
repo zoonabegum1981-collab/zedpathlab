@@ -42,4 +42,14 @@ class TotpServiceTest {
         .startsWith("otpauth://totp/ZedPathLab:admin%40example.test?")
         .contains("algorithm=SHA1", "digits=6", "period=30");
   }
+  @Test
+  void exposesMatchedMovingFactorForReplayProtection() {
+    String secret = totp.newSecret();
+    Instant now = Instant.ofEpochSecond(1_700_000_010L);
+    long step = now.getEpochSecond() / 30;
+    String code = totp.codeAt(secret, now.getEpochSecond(), 6);
+    assertThat(totp.matchingStep(secret, code, now)).isEqualTo(step);
+    assertThat(totp.matchingStep(secret, "abcdef", now)).isEqualTo(-1);
+  }
+
 }
