@@ -45,12 +45,22 @@ public class AccountRecoveryController {
   private final ObjectProvider<JavaMailSender> mailSenders;
   private final String mailHost;
   private final String mailFrom;
+  private final String mailUsername;
+  private final String mailPassword;
+  private final boolean smtpAuth;
+  private final boolean starttlsEnabled;
+  private final boolean starttlsRequired;
   private final boolean enabled;
 
   public AccountRecoveryController(JdbcTemplate jdbc, PasswordEncoder passwords, AuditService audit,
       ObjectProvider<JavaMailSender> mailSenders,
       @Value("${spring.mail.host:}") String mailHost,
       @Value("${SMTP_FROM:${spring.mail.username:}}") String mailFrom,
+      @Value("${spring.mail.username:}") String mailUsername,
+      @Value("${spring.mail.password:}") String mailPassword,
+      @Value("${spring.mail.properties.mail.smtp.auth:true}") boolean smtpAuth,
+      @Value("${spring.mail.properties.mail.smtp.starttls.enable:true}") boolean starttlsEnabled,
+      @Value("${spring.mail.properties.mail.smtp.starttls.required:true}") boolean starttlsRequired,
       @Value("${zedpathlab.security.account-recovery.enabled:false}") boolean enabled) {
     this.jdbc = jdbc;
     this.passwords = passwords;
@@ -58,6 +68,11 @@ public class AccountRecoveryController {
     this.mailSenders = mailSenders;
     this.mailHost = mailHost;
     this.mailFrom = mailFrom;
+    this.mailUsername = mailUsername;
+    this.mailPassword = mailPassword;
+    this.smtpAuth = smtpAuth;
+    this.starttlsEnabled = starttlsEnabled;
+    this.starttlsRequired = starttlsRequired;
     this.enabled = enabled;
   }
 
@@ -192,8 +207,10 @@ public class AccountRecoveryController {
   }
 
   private void ensureDeliveryConfigured() {
-    if (mailHost.isBlank() || mailFrom.isBlank() || mailSenders.getIfAvailable() == null)
-      throw new IllegalStateException("Account recovery email delivery is not configured");
+    if (mailHost.isBlank() || mailFrom.isBlank() || mailSenders.getIfAvailable() == null
+        || !starttlsEnabled || !starttlsRequired
+        || (smtpAuth && (mailUsername.isBlank() || mailPassword.isBlank())))
+      throw new IllegalStateException("Account recovery email delivery is not securely configured");
   }
 
   private ResponseEntity<?> accepted() {
