@@ -1,9 +1,9 @@
 name: Build verification
 on:
   push:
-    branches: [main, security/mfa-foundation]
+    branches: [main, security/audit-immutability-logout-event, security/mfa-foundation]
   pull_request:
-    branches: [main]
+    branches: [main, security/audit-immutability-logout-event]
 concurrency:
   group: zedpathlab-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
