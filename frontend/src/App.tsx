@@ -24,11 +24,12 @@ export default function App(){
  {showCreate&&<PatientModal token={session.accessToken} onClose={()=>setShowCreate(false)} onCreated={()=>{setShowCreate(false);void loadPatients();}}/>}</div>;
 }
 function MfaSettingsPage({token}:{token:string}){
- const [secret,setSecret]=useState('');const [uri,setUri]=useState('');const [code,setCode]=useState('');
+ const [secret,setSecret]=useState('');const [uri,setUri]=useState('');const [code,setCode]=useState('');const [password,setPassword]=useState('');
  const [codes,setCodes]=useState<string[]>([]);const [error,setError]=useState('');const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);
  async function start(){
+  if(!password){setError('Enter your current password before starting MFA enrollment.');return;}
   setBusy(true);setError('');setMessage('');
-  try{const r=await fetch(API+'/api/auth/mfa/enrollment/start',{method:'POST',headers:{Authorization:'Bearer '+token}});
+  try{const r=await fetch(API+'/api/auth/mfa/enrollment/start',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({password})});
    const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'MFA enrollment is unavailable. The server-side feature flag may still be disabled.');
    setSecret(data.secret);setUri(data.provisioningUri);setCodes([]);
   }catch(e){setError(e instanceof Error?e.message:'Unable to start enrollment');}finally{setBusy(false);}
@@ -40,7 +41,7 @@ function MfaSettingsPage({token}:{token:string}){
    setCodes(data.recoveryCodes||[]);setSecret('');setUri('');setCode('');setMessage('Multi-factor authentication is enabled. Save these recovery codes now.');
   }catch(e){setError(e instanceof Error?e.message:'Unable to verify authenticator');}finally{setBusy(false);}
  }
- return <><div className="welcome"><div><label>ACCOUNT SECURITY</label><h1>Multi-factor authentication</h1><p>Enroll an authenticator app and generate one-time recovery codes.</p></div><button onClick={()=>void start()} disabled={busy}>Start enrollment</button></div>
+ return <><div className="welcome"><div><label>ACCOUNT SECURITY</label><h1>Multi-factor authentication</h1><p>Enroll an authenticator app and generate one-time recovery codes.</p></div><label>Confirm current password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Current password"/></label><button onClick={()=>void start()} disabled={busy}>Start enrollment</button></div>
  {error&&<div className="error">{error}</div>}{message&&<div className="notice"><b>✓</b><div><strong>{message}</strong></div></div>}
  {secret&&<form className="billing-create" onSubmit={confirm}><div className="billing-title"><b>Verify authenticator</b><small>Add this account to your authenticator app, then enter the current six-digit code.</small></div><label>Secret key</label><code className="mfa-secret">{secret}</code><label>Provisioning URI</label><a href={uri}>{uri}</a><label>Six-digit code<input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value)} placeholder="000000"/></label><button disabled={busy}>{busy?'Verifying…':'Verify and enable MFA'}</button></form>}
  {codes.length>0&&<article className="invoice-card"><b>Recovery codes — shown once</b><p>Store these securely. Each code works only once.</p><div className="recovery-codes">{codes.map(x=><code key={x}>{x}</code>)}</div></article>}
