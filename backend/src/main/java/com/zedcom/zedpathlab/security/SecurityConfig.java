@@ -36,7 +36,8 @@ public class SecurityConfig {
     return new NimbusJwtEncoder(new com.nimbusds.jose.jwk.source.ImmutableSecret<>(key));
   }
 
-  @Bean JwtDecoder jwtDecoder(SecretKey key, AppUserRepository users,\n      @Value("${zedpathlab.security.mfa.enabled:false}") boolean mfaEnabled) {
+  @Bean JwtDecoder jwtDecoder(SecretKey key, AppUserRepository users,
+      @Value("${zedpathlab.security.mfa.enabled:false}") boolean mfaEnabled) {
     JwtDecoder signatureDecoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
     return token -> {
       Jwt jwt = signatureDecoder.decode(token);
@@ -45,7 +46,11 @@ public class SecurityConfig {
         java.util.UUID tenantId = java.util.UUID.fromString(jwt.getClaimAsString("tenant_id"));
         Integer tokenVersion = jwt.getClaim("token_version");
         AppUser user = users.findById(userId).orElseThrow(() -> new JwtException("Invalid bearer token"));
-        boolean privileged = user.isMfaRequired() || user.getRoles().stream().map(AppRole::getCode)\n            .anyMatch(code -> List.of("LAB_ADMIN", "LAB_MANAGER", "PATHOLOGIST", "QUALITY_MANAGER").contains(code));\n        Boolean mfaAuthenticated = jwt.getClaim("mfa");\n        if (!user.isActive() || !user.getTenantId().equals(tenantId) || tokenVersion == null || tokenVersion != user.getTokenVersion()\n            || (mfaEnabled && privileged && !Boolean.TRUE.equals(mfaAuthenticated))) {
+        boolean privileged = user.isMfaRequired() || user.getRoles().stream().map(AppRole::getCode)
+            .anyMatch(code -> List.of("LAB_ADMIN", "LAB_MANAGER", "PATHOLOGIST", "QUALITY_MANAGER").contains(code));
+        Boolean mfaAuthenticated = jwt.getClaim("mfa");
+        if (!user.isActive() || !user.getTenantId().equals(tenantId) || tokenVersion == null || tokenVersion != user.getTokenVersion()
+            || (mfaEnabled && privileged && !Boolean.TRUE.equals(mfaAuthenticated))) {
           throw new JwtException("Invalid bearer token");
         }
         return jwt;
