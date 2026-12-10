@@ -21,7 +21,8 @@ class MfaSecretCipherTest {
   void rejectsTamperedCiphertextAndInvalidKey() {
     MfaSecretCipher cipher = new MfaSecretCipher(key);
     String encrypted = cipher.encrypt("secret");
-    String tampered = encrypted.substring(0, encrypted.length() - 1) + (encrypted.endsWith("A") ? "B" : "A");
+    char replacement = encrypted.charAt(18) == 'A' ? 'B' : 'A';
+    String tampered = encrypted.substring(0, 18) + replacement + encrypted.substring(19);
     assertThatThrownBy(() -> cipher.decrypt(tampered)).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> new MfaSecretCipher("not-a-32-byte-key")).isInstanceOf(IllegalStateException.class);
   }
