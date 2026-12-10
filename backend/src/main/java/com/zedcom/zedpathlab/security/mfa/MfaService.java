@@ -68,6 +68,7 @@ public class MfaService {
 
   @Transactional
   public List<String> confirmEnrollment(UUID userId, UUID tenantId, String code) {
+    if(isUserLocked(userId,tenantId)) throw new IllegalArgumentException("MFA verification is temporarily locked");
     String encrypted=jdbc.query("select pending_secret_ciphertext from user_mfa_credential where user_id=? and tenant_id=? for update",
       rs -> rs.next()?rs.getString(1):null,userId,tenantId);
     long acceptedStep=encrypted==null?-1:totp.matchingStep(cipher().decrypt(encrypted),code,Instant.now());
@@ -110,6 +111,23 @@ public class MfaService {
     resetFailures(challenge);
     audit.record(challenge.tenantId(),challenge.userId(),recovery?"AUTH_MFA_RECOVERY_CODE_USED":"AUTH_MFA_CHALLENGE_SUCCEEDED","APP_USER",challenge.userId());
     return new Verification(true,recovery,challenge.userId(),challenge.tenantId());
+  }
+
+  @Transactional
+  public void recordEnrollmentFailure(UUID userId,UUID tenantId) {
+    jdbc.update("""
+      update user_mfa_credential set failed_attempts=failed_attempts+1,
+        locked_until=case when failed_attempts+1>=5 then now()+interval '15 minutes' else locked_until end,
+        updated_at=now()
+      where user_id=? and tenant_id=?
+      """,userId,tenantId);
+    audit.record(tenantId,userId,"AUTH_MFA_ENROLLMENT_FAILED","APP_USER",userId);
+  }
+
+  private boolean isUserLocked(UUID userId,UUID tenantId) {
+    List<Instant> rows=jdbc.query("select locked_until from user_mfa_credential where user_id=? and tenant_id=?",
+      (rs,n)->rs.getTimestamp(1)==null?null:rs.getTimestamp(1).toInstant(),userId,tenantId);
+    return !rows.isEmpty() && rows.get(0)!=null && rows.get(0).isAfter(Instant.now());
   }
 
   @Transactional
