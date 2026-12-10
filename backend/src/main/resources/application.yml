@@ -16,6 +16,9 @@ server:
   error:
     include-message: never
 zedpathlab:
+  security:
+    mfa:
+      enabled: ${ZEDPATHLAB_MFA_ENABLED:false}
   sms:
     provider: ${ZEDPATHLAB_SMS_PROVIDER:disabled}
 management:
