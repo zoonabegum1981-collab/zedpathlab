@@ -101,7 +101,7 @@ public class MfaService {
     if(!recovery && !verifyTotp(challenge,code)) {
       recordFailure(challenge);
       audit.record(challenge.tenantId(),challenge.userId(),"AUTH_MFA_CHALLENGE_FAILED","APP_USER",challenge.userId());
-      return new Verification(false,false);
+      return new Verification(false,false,null,null);
     }
     consumeChallenge(rawToken);
     resetFailures(challenge);
@@ -119,7 +119,10 @@ public class MfaService {
   @Transactional
   public void recordSetupFailure(String rawToken) {
     Challenge challenge=lockChallenge(rawToken,"SETUP");
-    if(challenge!=null) recordFailure(challenge);
+    if(challenge!=null) {
+      recordFailure(challenge);
+      audit.record(challenge.tenantId(),challenge.userId(),"AUTH_MFA_ENROLLMENT_FAILED","APP_USER",challenge.userId());
+    }
   }
 
   @Transactional
