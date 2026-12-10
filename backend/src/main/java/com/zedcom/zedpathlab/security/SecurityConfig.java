@@ -15,10 +15,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -39,8 +36,23 @@ public class SecurityConfig {
     return new NimbusJwtEncoder(new com.nimbusds.jose.jwk.source.ImmutableSecret<>(key));
   }
 
-  @Bean JwtDecoder jwtDecoder(SecretKey key) {
-    return NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+  @Bean JwtDecoder jwtDecoder(SecretKey key, AppUserRepository users) {
+    JwtDecoder signatureDecoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
+    return token -> {
+      Jwt jwt = signatureDecoder.decode(token);
+      try {
+        java.util.UUID userId = java.util.UUID.fromString(jwt.getSubject());
+        java.util.UUID tenantId = java.util.UUID.fromString(jwt.getClaimAsString("tenant_id"));
+        Integer tokenVersion = jwt.getClaim("token_version");
+        AppUser user = users.findById(userId).orElseThrow(() -> new JwtException("Invalid bearer token"));
+        if (!user.isActive() || !user.getTenantId().equals(tenantId) || tokenVersion == null || tokenVersion != user.getTokenVersion()) {
+          throw new JwtException("Invalid bearer token");
+        }
+        return jwt;
+      } catch (IllegalArgumentException ex) {
+        throw new JwtException("Invalid bearer token", ex);
+      }
+    };
   }
 
   @Bean PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
