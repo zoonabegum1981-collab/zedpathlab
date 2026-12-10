@@ -53,6 +53,7 @@ public class MfaController {
       AppUser user=users.findById(challenge.userId()).orElseThrow();
       return ResponseEntity.ok(issue(user,recovery));
     } catch(IllegalArgumentException ex) {
+      mfa.recordSetupFailure(request.challengeToken());
       return ResponseEntity.status(401).body(Map.of("error",ex.getMessage()));
     }
   }
@@ -73,7 +74,6 @@ public class MfaController {
     if(!enabled) return ResponseEntity.status(404).body(Map.of("error","MFA is not enabled"));
     UUID userId=UUID.fromString(jwt.getSubject());
     UUID tenantId=UUID.fromString(jwt.getClaimAsString("tenant_id"));
-    AppUser user=users.findById(userId).orElseThrow();
     return ResponseEntity.ok(mfa.beginEnrollment(userId,tenantId));
   }
 
