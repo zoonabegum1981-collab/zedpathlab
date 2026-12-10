@@ -23,7 +23,7 @@ public class MfaService {
   private final SecureRandom random = new SecureRandom();
 
   public record Enrollment(String secret, String provisioningUri) {}
-  public record Challenge(UUID userId, UUID tenantId, String purpose) {}
+  public record Challenge(UUID challengeId, UUID userId, UUID tenantId, String purpose) {}
   public record Verification(boolean accepted, boolean recoveryCodeUsed, UUID userId, UUID tenantId) {}
 
   public MfaService(JdbcTemplate jdbc, TotpService totp, ObjectProvider<MfaSecretCipher> cipherProvider,
@@ -152,10 +152,10 @@ public class MfaService {
   private Challenge lockChallenge(String raw,String purpose) {
     if(raw==null || raw.isBlank()) return null;
     List<Challenge> rows=jdbc.query("""
-      select user_id,tenant_id,purpose from mfa_auth_challenge
+      select id,user_id,tenant_id,purpose from mfa_auth_challenge
       where token_hash=? and purpose=? and consumed_at is null and expires_at>now() and attempts<5
       for update
-      """,(rs,n)->new Challenge(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getString(3)),sha256(raw),purpose);
+      """,(rs,n)->new Challenge(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getObject(3,UUID.class),rs.getString(4)),sha256(raw),purpose);
     return rows.isEmpty()?null:rows.get(0);
   }
 
@@ -185,7 +185,7 @@ public class MfaService {
   }
 
   private void recordFailure(Challenge c) {
-    jdbc.update("update mfa_auth_challenge set attempts=attempts+1 where token_hash in (select token_hash from mfa_auth_challenge where user_id=? and tenant_id=? and consumed_at is null)",c.userId(),c.tenantId());
+    jdbc.update("update mfa_auth_challenge set attempts=attempts+1 where id=? and consumed_at is null and attempts<5",c.challengeId());
     jdbc.update("""
       insert into user_mfa_credential(user_id,tenant_id,failed_attempts,locked_until)
       values(?,?,1,null)
