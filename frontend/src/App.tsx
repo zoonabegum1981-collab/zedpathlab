@@ -51,10 +51,10 @@ function MfaSettingsPage({token,onSession}:{token:string;onSession:(s:Session)=>
 function Login({onLogin}:{onLogin:(s:Session)=>void}){
  const [tenantId,setTenantId]=useState('');const [email,setEmail]=useState('');const [password,setPassword]=useState('');
  const [error,setError]=useState('');const [busy,setBusy]=useState(false);
- const [stage,setStage]=useState<'login'|'challenge'|'setup'|'recovery'>('login');
+ const [stage,setStage]=useState<'login'|'challenge'|'setup'|'recovery'|'resetConfirm'>('login');
  const [challengeToken,setChallengeToken]=useState('');const [code,setCode]=useState('');
  const [secret,setSecret]=useState('');const [provisioningUri,setProvisioningUri]=useState('');
- const [pendingSession,setPendingSession]=useState<Session|null>(null);const [recoveryCodes,setRecoveryCodes]=useState<string[]>([]);
+ const [pendingSession,setPendingSession]=useState<Session|null>(null);const [recoveryCodes,setRecoveryCodes]=useState<string[]>([]);const [recoveryPurpose,setRecoveryPurpose]=useState<'password'|'verification'>('password');const [recoveryToken,setRecoveryToken]=useState('');const [newPassword,setNewPassword]=useState('');const [recoveryMessage,setRecoveryMessage]=useState('');
  async function post(path:string,body:unknown){
   const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const data=await r.json().catch(()=>({}));
@@ -81,6 +81,25 @@ function Login({onLogin}:{onLogin:(s:Session)=>void}){
   catch(e){setError(e instanceof Error?e.message:'Authenticator verification failed');}
   finally{setBusy(false);}
  }
+ async function requestRecovery(kind:'password'|'verification'){
+  if(!tenantId||!email){setError('Enter your laboratory tenant ID and account email first.');return;}
+  setBusy(true);setError('');setRecoveryMessage('');
+  try{
+   const route=kind==='password'?'/api/auth/recovery/password/request':'/api/auth/recovery/verification/request';
+   const data=await post(route,{tenantId,email});
+   setRecoveryPurpose(kind);setRecoveryMessage(data.message||'If eligible, instructions will be sent to the registered email address.');setStage('resetConfirm');
+  }catch(e){setError(e instanceof Error?e.message:'Recovery request failed.');}
+  finally{setBusy(false);}
+ }
+ async function confirmRecovery(e:FormEvent){
+  e.preventDefault();setBusy(true);setError('');
+  try{
+   const route=recoveryPurpose==='password'?'/api/auth/recovery/password/reset':'/api/auth/recovery/verification/confirm';
+   const body=recoveryPurpose==='password'?{token:recoveryToken,newPassword}:{token:recoveryToken};
+   await post(route,body);setStage('login');setPassword('');setRecoveryToken('');setNewPassword('');setRecoveryMessage('Account recovery step completed. You can sign in now.');
+  }catch(e){setError(e instanceof Error?e.message:'Recovery token could not be accepted.');}
+  finally{setBusy(false);}
+ }
  async function confirmSetup(e:FormEvent){
   e.preventDefault();setBusy(true);setError('');
   try{
@@ -89,12 +108,12 @@ function Login({onLogin}:{onLogin:(s:Session)=>void}){
   }catch(e){setError(e instanceof Error?e.message:'MFA enrollment failed');}
   finally{setBusy(false);}
  }
- return <div className="login-screen"><form className="login-card" onSubmit={stage==='login'?submit:stage==='challenge'?verify:stage==='setup'?confirmSetup:e=>e.preventDefault()}>
+ return <div className="login-screen"><form className="login-card" onSubmit={stage==='login'?submit:stage==='challenge'?verify:stage==='setup'?confirmSetup:stage==='resetConfirm'?confirmRecovery:e=>e.preventDefault()}>
   <div className="login-brand"><div className="mark">Z</div><div><b>ZedPathLab</b><small>ZEDCOM SOLUTIONS</small></div></div>
-  {stage==='login'?<><h1>Sign in to your lab</h1><p>Use your provisioned laboratory account.</p>{error&&<div className="error">{error}</div>}<label>Laboratory tenant ID</label><input required value={tenantId} onChange={e=>setTenantId(e.target.value)} placeholder="Tenant UUID"/><label>Email address</label><input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@laboratory.com"/><label>Password</label><input required type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Your password"/><button disabled={busy}>{busy?'Signing in…':'Sign in securely'}</button><small>Accounts must be provisioned by an administrator. No self-registration is available.</small></>
+  {stage==='login'?<><h1>Sign in to your lab</h1><p>Use your provisioned laboratory account.</p>{error&&<div className="error">{error}</div>}<label>Laboratory tenant ID</label><input required value={tenantId} onChange={e=>setTenantId(e.target.value)} placeholder="Tenant UUID"/><label>Email address</label><input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@laboratory.com"/><label>Password</label><input required type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Your password"/><button disabled={busy}>{busy?'Signing in…':'Sign in securely'}</button><small>Accounts must be provisioned by an administrator. No self-registration is available.</small><div className="login-recovery"><button type="button" onClick={()=>void requestRecovery('password')} disabled={busy}>Forgot password?</button><button type="button" onClick={()=>void requestRecovery('verification')} disabled={busy}>Verify account email</button></div>{recoveryMessage&&<small>{recoveryMessage}</small>}</>
   :stage==='challenge'?<><h1>Two-step verification</h1><p>Enter the six-digit code from your authenticator app, or a one-time recovery code.</p>{error&&<div className="error">{error}</div>}<label>Authenticator or recovery code</label><input required autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value)} placeholder="000000"/><button disabled={busy}>{busy?'Verifying…':'Verify and continue'}</button><small>This sign-in challenge expires after five minutes. Failed attempts are rate-limited.</small></>
   :stage==='setup'?<><h1>Set up two-step verification</h1><p>Scan this provisioning link with an authenticator app, or enter the secret manually.</p>{error&&<div className="error">{error}</div>}<label>Authenticator secret</label><code className="mfa-secret">{secret}</code><label>Provisioning URI</label><a href={provisioningUri}>{provisioningUri}</a><label>Enter the six-digit code</label><input required inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value)} placeholder="000000"/><button disabled={busy}>{busy?'Verifying enrollment…':'Verify and enable MFA'}</button><small>MFA is enabled only after the authenticator code is verified.</small></>
-  :<><h1>Save your recovery codes</h1><p>These codes are shown once. Store them securely and do not share them.</p><div className="recovery-codes">{recoveryCodes.map(c=><code key={c}>{c}</code>)}</div><button type="button" disabled={!pendingSession} onClick={()=>pendingSession&&onLogin(pendingSession)}>I have saved my codes — continue</button><small>Each recovery code can be used once. You cannot view them again after leaving this screen.</small></>}
+  :stage==='resetConfirm'?<><h1>{recoveryPurpose==='password'?'Reset your password':'Verify your email'}</h1><p>{recoveryPurpose==='password'?'Enter the one-time token sent to your registered email and choose a new password.':'Enter the one-time email verification token sent to your registered address.'}</p>{error&&<div className="error">{error}</div>}{recoveryMessage&&<small>{recoveryMessage}</small>}<label>Email security token</label><input required value={recoveryToken} onChange={e=>setRecoveryToken(e.target.value)} placeholder="Paste one-time token"/>{recoveryPurpose==='password'&&<><label>New password (at least 12 characters)</label><input required type="password" minLength={12} maxLength={128} autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Choose a strong new password"/></>}<button disabled={busy}>{busy?'Confirming…':recoveryPurpose==='password'?'Reset password':'Verify email'}</button><button type="button" className="secondary" onClick={()=>setStage('login')}>Back to sign in</button></>:<><h1>Save your recovery codes</h1><p>These codes are shown once. Store them securely and do not share them.</p><div className="recovery-codes">{recoveryCodes.map(c=><code key={c}>{c}</code>)}</div><button type="button" disabled={!pendingSession} onClick={()=>pendingSession&&onLogin(pendingSession)}>I have saved my codes — continue</button><small>Each recovery code can be used once. You cannot view them again after leaving this screen.</small></>}
  </form></div>;
 }
 function PatientModal({token,onClose,onCreated}:{token:string;onClose:()=>void;onCreated:()=>void}){

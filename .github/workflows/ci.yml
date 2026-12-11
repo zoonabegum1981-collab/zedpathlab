@@ -1,7 +1,7 @@
 name: Build verification # validates security branch changes
 on:
   push:
-    branches: [main, security/audit-immutability-logout-event, security/mfa-foundation]
+    branches: [main, security/audit-immutability-logout-event, security/mfa-foundation, security/account-recovery]
   pull_request:
     branches: [main, security/audit-immutability-logout-event, security/mfa-foundation]
 concurrency:
