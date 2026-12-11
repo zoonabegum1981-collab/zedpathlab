@@ -16,6 +16,35 @@ class DatabaseMigrationSmokeTest {
   @Autowired JdbcTemplate jdbc;
 
   @Test
+  void auditEventRowsRejectActualUpdatesAndDeletes() {
+    UUID tenantId = UUID.randomUUID();
+    UUID eventId = UUID.randomUUID();
+    jdbc.update(
+        "insert into lab_tenant(id,legal_name,display_name) values(?,?,?)",
+        tenantId, "Audit immutability test", "Audit immutability test");
+    jdbc.update(
+        "insert into audit_event(id,tenant_id,action,entity_type,entity_id,details) values(?,?,?,?,?,?::jsonb)",
+        eventId, tenantId, "TEST_AUDIT_IMMUTABILITY", "TEST", eventId, "{\"source\":\"integration-test\"}");
+
+    assertThatThrownBy(() -> jdbc.update(
+        "update audit_event set action=? where id=?", "TAMPERED", eventId))
+        .isInstanceOf(DataAccessException.class)
+        .hasRootCauseMessage("audit_event rows are append-only");
+
+    assertThatThrownBy(() -> jdbc.update(
+        "delete from audit_event where id=?", eventId))
+        .isInstanceOf(DataAccessException.class)
+        .hasRootCauseMessage("audit_event rows are append-only");
+
+    assertThat(jdbc.queryForObject(
+        "select action from audit_event where id=?", String.class, eventId))
+        .isEqualTo("TEST_AUDIT_IMMUTABILITY");
+    assertThat(jdbc.queryForObject(
+        "select count(*) from audit_event where id=?", Integer.class, eventId))
+        .isEqualTo(1);
+  }
+
+  @Test
   void flywayCreatesCoreAndBillingTables() {
     Integer successful = jdbc.queryForObject(
         "select count(*) from flyway_schema_history where success = true", Integer.class);
