@@ -1,7 +1,7 @@
 name: Build verification
 on:
   push:
-    branches: [main]
+    branches: [main, security/audit-immutability-logout-event]
   pull_request:
     branches: [main]
 concurrency:
