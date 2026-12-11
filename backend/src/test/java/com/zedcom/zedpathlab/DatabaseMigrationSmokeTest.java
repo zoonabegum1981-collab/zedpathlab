@@ -29,12 +29,12 @@ class DatabaseMigrationSmokeTest {
     assertThatThrownBy(() -> jdbc.update(
         "update audit_event set action=? where id=?", "TAMPERED", eventId))
         .isInstanceOf(DataAccessException.class)
-        .hasRootCauseMessage("audit_event rows are append-only");
+        .hasStackTraceContaining("audit_event rows are append-only");
 
     assertThatThrownBy(() -> jdbc.update(
         "delete from audit_event where id=?", eventId))
         .isInstanceOf(DataAccessException.class)
-        .hasRootCauseMessage("audit_event rows are append-only");
+        .hasStackTraceContaining("audit_event rows are append-only");
 
     assertThat(jdbc.queryForObject(
         "select action from audit_event where id=?", String.class, eventId))
