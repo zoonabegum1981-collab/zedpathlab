@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, security/audit-immutability-logout-event, security/mfa-foundation]
   pull_request:
-    branches: [main, security/audit-immutability-logout-event]
+    branches: [main, security/audit-immutability-logout-event, security/mfa-foundation]
 concurrency:
   group: zedpathlab-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
