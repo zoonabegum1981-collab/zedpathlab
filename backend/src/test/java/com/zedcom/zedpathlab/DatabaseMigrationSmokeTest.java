@@ -53,7 +53,9 @@ class DatabaseMigrationSmokeTest {
     List<String> tables = List.of(
         "lab_tenant", "app_user", "patient", "test_catalogue", "lab_order",
         "specimen", "test_result", "report_authorization", "license_record",
-        "sms_outbox", "invoice", "invoice_item", "invoice_payment",\n        "user_mfa_credential", "mfa_auth_challenge", "user_mfa_recovery_code",\n        "account_recovery_token");
+        "sms_outbox", "invoice", "invoice_item", "invoice_payment",
+        "user_mfa_credential", "mfa_auth_challenge", "user_mfa_recovery_code",
+        "account_recovery_token");
     Boolean tokenVersionExists = jdbc.queryForObject(
         "select exists (select 1 from information_schema.columns where table_schema='public' and table_name='app_user' and column_name='token_version')",
         Boolean.class);
