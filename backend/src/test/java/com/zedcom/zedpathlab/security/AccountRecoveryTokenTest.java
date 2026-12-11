@@ -3,6 +3,7 @@ package com.zedcom.zedpathlab.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
 import com.zedcom.zedpathlab.security.AccountRecoveryController.Request;
@@ -17,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -126,6 +128,56 @@ class AccountRecoveryTokenTest {
         "select count(*) from account_recovery_token where tenant_id=? and purpose='VERIFY_EMAIL'",
         Integer.class, otherTenant)).isZero();
     org.mockito.Mockito.verifyNoInteractions(mailSender);
+  }
+
+
+  @Test
+  void passwordLongerThanBcryptByteLimitDoesNotConsumeResetToken() {
+    jdbc.update("update app_user set email_verified=true where id=? and tenant_id=?", userId, tenantId);
+    recovery.requestPasswordReset(new Request(tenantId, email));
+    String token = deliveredToken();
+
+    String tooLongInUtf8 = "é".repeat(37); // 74 UTF-8 bytes, but within the character-count limit.
+    ResponseEntity<?> rejected = recovery.resetPassword(new ResetRequest(token, tooLongInUtf8));
+    assertThat(rejected.getStatusCode().value()).isEqualTo(400);
+    assertThat(jdbc.queryForObject(
+        "select count(*) from account_recovery_token where token_hash=? and consumed_at is null",
+        Integer.class, tokenHash(token))).isEqualTo(1);
+
+    ResponseEntity<?> accepted = recovery.resetPassword(new ResetRequest(token, "valid-new-password-123"));
+    assertThat(accepted.getStatusCode().value()).isEqualTo(204);
+  }
+
+  @Test
+  void mailFailureKeepsGenericResponseAndRollsBackUnusableToken() {
+    doThrow(new MailSendException("simulated SMTP outage"))
+        .when(mailSender).send(any(SimpleMailMessage.class));
+
+    ResponseEntity<?> response = recovery.requestVerification(new Request(tenantId, email));
+
+    assertThat(response.getStatusCode().value()).isEqualTo(202);
+    assertThat(response.getBody().toString())
+        .contains("If the account is eligible")
+        .doesNotContain(email);
+    assertThat(jdbc.queryForObject(
+        "select count(*) from account_recovery_token where tenant_id=? and user_id=? and purpose='VERIFY_EMAIL'",
+        Integer.class, tenantId, userId)).isZero();
+  }
+
+  @Test
+  void recoveryTokenCannotBeUsedForAnotherPurpose() {
+    recovery.requestVerification(new Request(tenantId, email));
+    String verificationToken = deliveredToken();
+
+    ResponseEntity<?> wrongPurpose = recovery.resetPassword(
+        new ResetRequest(verificationToken, "valid-new-password-123"));
+    assertThat(wrongPurpose.getStatusCode().value()).isEqualTo(400);
+    assertThat(jdbc.queryForObject(
+        "select count(*) from account_recovery_token where token_hash=? and consumed_at is null",
+        Integer.class, tokenHash(verificationToken))).isEqualTo(1);
+
+    ResponseEntity<?> correctPurpose = recovery.confirmVerification(new VerifyRequest(verificationToken));
+    assertThat(correctPurpose.getStatusCode().value()).isEqualTo(204);
   }
 
   private static String tokenHash(String token) {
