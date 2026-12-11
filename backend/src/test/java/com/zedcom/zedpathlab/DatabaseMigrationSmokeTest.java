@@ -48,16 +48,26 @@ class DatabaseMigrationSmokeTest {
   void flywayCreatesCoreAndBillingTables() {
     Integer successful = jdbc.queryForObject(
         "select count(*) from flyway_schema_history where success = true", Integer.class);
-    assertThat(successful).isGreaterThanOrEqualTo(11);
+    assertThat(successful).isGreaterThanOrEqualTo(13);
 
     List<String> tables = List.of(
         "lab_tenant", "app_user", "patient", "test_catalogue", "lab_order",
         "specimen", "test_result", "report_authorization", "license_record",
-        "sms_outbox", "invoice", "invoice_item", "invoice_payment");
+        "sms_outbox", "invoice", "invoice_item", "invoice_payment",\n        "user_mfa_credential", "mfa_auth_challenge", "user_mfa_recovery_code",\n        "account_recovery_token");
     Boolean tokenVersionExists = jdbc.queryForObject(
         "select exists (select 1 from information_schema.columns where table_schema='public' and table_name='app_user' and column_name='token_version')",
         Boolean.class);
     assertThat(tokenVersionExists).isTrue();
+
+    Boolean lastTotpStepExists = jdbc.queryForObject(
+        "select exists (select 1 from information_schema.columns where table_schema='public' and table_name='user_mfa_credential' and column_name='last_totp_step')",
+        Boolean.class);
+    assertThat(lastTotpStepExists).isTrue();
+    Boolean emailVerifiedExists = jdbc.queryForObject(
+        "select exists (select 1 from information_schema.columns where table_schema='public' and table_name='app_user' and column_name='email_verified')",
+        Boolean.class);
+    assertThat(emailVerifiedExists).isTrue();
+
 
 
     Integer immutableAuditTriggers = jdbc.queryForObject(
