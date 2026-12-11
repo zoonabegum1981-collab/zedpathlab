@@ -1,6 +1,8 @@
 package com.zedcom.zedpathlab.security;
 
 import com.zedcom.zedpathlab.audit.AuditService;
+import com.zedcom.zedpathlab.security.mfa.MfaService;
+import org.springframework.beans.factory.annotation.Value;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -21,12 +23,16 @@ public class AuthController {
   private final PasswordEncoder passwords;
   private final JwtEncoder encoder;
   private final AuditService audit;
+  private final MfaService mfa;
+  private final boolean mfaEnabled;
 
-  public AuthController(AppUserRepository users, PasswordEncoder passwords, JwtEncoder encoder, AuditService audit) {
+  public AuthController(AppUserRepository users, PasswordEncoder passwords, JwtEncoder encoder, AuditService audit, MfaService mfa, @Value("${zedpathlab.security.mfa.enabled:false}") boolean mfaEnabled) {
     this.users = users;
     this.passwords = passwords;
     this.encoder = encoder;
     this.audit = audit;
+    this.mfa = mfa;
+    this.mfaEnabled = mfaEnabled;
   }
 
   public record LoginRequest(@NotNull UUID tenantId, @Email @NotBlank String email, @NotBlank String password) {}
@@ -43,6 +49,17 @@ public class AuthController {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid credentials"));
     }
 
+    boolean privileged = user.isMfaRequired() || user.getRoles().stream()
+        .map(AppRole::getCode)
+        .anyMatch(code -> Set.of("LAB_ADMIN", "LAB_MANAGER", "PATHOLOGIST", "QUALITY_MANAGER").contains(code));
+    if (mfaEnabled && privileged) {
+      boolean enrolled = mfa.isEnabled(user.getId(), user.getTenantId());
+      String purpose = enrolled ? "LOGIN" : "SETUP";
+      String challenge = mfa.createChallenge(user, purpose);
+      return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("mfaRequired", enrolled, "mfaSetupRequired", !enrolled,
+          "challengeToken", challenge, "expiresIn", 300L));
+    }
+
     Instant now = Instant.now();
     long ttl = 900;
     List<String> permissions = user.getRoles().stream()
@@ -56,7 +73,7 @@ public class AuthController {
         .claim("permissions", permissions).build();
     JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
     String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
-    return ResponseEntity.ok(new LoginResponse(token, "Bearer", ttl, user.getFullName()));
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new LoginResponse(token, "Bearer", ttl, user.getFullName()));
   }
 
   @Transactional

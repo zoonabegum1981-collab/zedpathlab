@@ -36,7 +36,8 @@ public class SecurityConfig {
     return new NimbusJwtEncoder(new com.nimbusds.jose.jwk.source.ImmutableSecret<>(key));
   }
 
-  @Bean JwtDecoder jwtDecoder(SecretKey key, AppUserRepository users) {
+  @Bean JwtDecoder jwtDecoder(SecretKey key, AppUserRepository users,
+      @Value("${zedpathlab.security.mfa.enabled:false}") boolean mfaEnabled) {
     JwtDecoder signatureDecoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
     return token -> {
       Jwt jwt = signatureDecoder.decode(token);
@@ -45,7 +46,11 @@ public class SecurityConfig {
         java.util.UUID tenantId = java.util.UUID.fromString(jwt.getClaimAsString("tenant_id"));
         Integer tokenVersion = jwt.getClaim("token_version");
         AppUser user = users.findById(userId).orElseThrow(() -> new JwtException("Invalid bearer token"));
-        if (!user.isActive() || !user.getTenantId().equals(tenantId) || tokenVersion == null || tokenVersion != user.getTokenVersion()) {
+        boolean privileged = user.isMfaRequired() || user.getRoles().stream().map(AppRole::getCode)
+            .anyMatch(code -> List.of("LAB_ADMIN", "LAB_MANAGER", "PATHOLOGIST", "QUALITY_MANAGER").contains(code));
+        Boolean mfaAuthenticated = jwt.getClaim("mfa");
+        if (!user.isActive() || !user.getTenantId().equals(tenantId) || tokenVersion == null || tokenVersion != user.getTokenVersion()
+            || (mfaEnabled && privileged && !Boolean.TRUE.equals(mfaAuthenticated))) {
           throw new JwtException("Invalid bearer token");
         }
         return jwt;
@@ -67,7 +72,7 @@ public class SecurityConfig {
     return http.csrf(csrf -> csrf.disable())
       .cors(Customizer.withDefaults())
       .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-      .authorizeHttpRequests(a -> a.requestMatchers("/api/auth/login", "/api/licenses/verify", "/api/public/reports/access", "/api/health", "/actuator/health/**").permitAll().anyRequest().authenticated())
+      .authorizeHttpRequests(a -> a.requestMatchers("/api/auth/login", "/api/auth/mfa/challenge", "/api/auth/mfa/setup/**", "/api/licenses/verify", "/api/public/reports/access", "/api/health", "/actuator/health/**").permitAll().anyRequest().authenticated())
       .oauth2ResourceServer(o -> o.jwt(j -> j.jwtAuthenticationConverter(converter)))
       .build();
   }
